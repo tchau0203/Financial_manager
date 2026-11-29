@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ngân sách chi tiêu - CashManager</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261128_v2">
+<style>
+:root {
+  --bg-phone: #000000;
+  --bg-card: #121214;
+  --bg-item: #1c1c1e;
+  --border-subtle: #27272a;
+  --text-main: #ffffff;
+  --text-muted: #8e8e93;
+  --purple: #c026d3;
+  --purple-bright: #d946ef;
+  --green: #10b981;
+  --amber: #f59e0b;
+  --red: #ef4444;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { background: #000000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+.hide { display: none !important; }
+
+/* Stage đồng nhất Web = Điện thoại (ẩn sidebar xanh trên PC để giống hệt điện thoại) */
+.app-sidebar, .sidebar { display: none !important; }
+.app-shell, .app-container { padding: 0 !important; margin: 0 !important; height: 100dvh !important; background: #000000 !important; }
+.app-main.stage {
+  flex: 1; min-width: 0; width: 100%; height: 100dvh; display: flex; align-items: center; justify-content: center;
+  padding: 0; background: #000000; overflow: hidden; position: relative; border-radius: 0;
+}
+.pc-back-portal {
+  position: fixed; top: 18px; left: 18px; z-index: 90; display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+  color: #e4e4e7; font-size: 13px; font-weight: 600; text-decoration: none; backdrop-filter: blur(10px);
+}
+.pc-back-portal:hover { background: rgba(255,255,255,0.16); color: #fff; }
+@media(max-width: 768px) { .pc-back-portal { display: none !important; } }
+
+.phone-frame {
+  position: relative; display: flex; flex-direction: column;
+  width: min(430px, 100vw); height: min(860px, 100dvh);
+  border-radius: 38px; background: var(--bg-phone);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
+  border: 1px solid #27272a; color: var(--text-main); overflow: hidden;
+}
+@media(max-width: 768px) {
+  .phone-frame { width: 100vw; height: 100dvh; border-radius: 0; border: 0; box-shadow: none; }
+}
+
+/* Header */
+.bud-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 18px 10px; flex-shrink: 0;
+}
+.bud-month-btn {
+  width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: rgba(255,255,255,0.06); color: #a1a1aa; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.bud-month-btn:active { background: rgba(255,255,255,0.14); color: #fff; }
+.bud-title-wrap { text-align: center; }
+.bud-title { font-size: 18px; font-weight: 700; color: #fff; letter-spacing: -0.2px; }
+.bud-sub-month { font-size: 12px; color: #71717a; margin-top: 2px; }
+
+/* Scroll body */
+.bud-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 6px 12px 18px;
+  display: flex; flex-direction: column; gap: 14px;
+  scrollbar-width: none;
+}
+.bud-scroll::-webkit-scrollbar { display: none; }
+
+/* Card chung */
+.b-card {
+  background: var(--bg-card); border-radius: 26px; padding: 20px 18px;
+  border: 1px solid rgba(255,255,255,0.04);
+}
+
+/* Trạng thái trống (CHUẨN ẢNH MẪU) */
+.empty-hero { text-align: center; padding: 8px 4px 4px; }
+.empty-emoji { font-size: 46px; line-height: 1; margin-bottom: 16px; display: block; }
+.empty-hero h2 { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 10px; line-height: 1.35; }
+.empty-quote {
+  font-size: 13px; color: var(--text-muted); line-height: 1.5;
+  margin-bottom: 22px; padding: 0 4px;
+}
+.btn-purple-pill {
+  width: 100%; padding: 15px 18px; border-radius: 999px; border: 0;
+  background: linear-gradient(90deg, #c026d3 0%, #d946ef 100%);
+  color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(192, 38, 211, 0.35);
+}
+.btn-purple-pill:active { opacity: 0.9; transform: scale(0.99); }
+
+/* Thẻ Tổng quan khi đã có ngân sách */
+.ov-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.ov-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.ov-pct { font-size: 14px; font-weight: 800; color: var(--purple-bright); }
+.ov-big { font-size: 28px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+.ov-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; margin-bottom: 14px; }
+.prog-track { width: 100%; height: 9px; border-radius: 99px; background: #27272a; overflow: hidden; margin-bottom: 14px; }
+.prog-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #a855f7, #d946ef); transition: width 0.35s ease; }
+.prog-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.prog-fill.danger { background: linear-gradient(90deg, #ef4444, #f87171); }
+
+/* Danh sách 4 nhóm ngân sách (CHUẨN ẢNH MẪU) */
+.groups-card {
+  background: var(--bg-card); border-radius: 26px; padding: 8px 18px 12px;
+  border: 1px solid rgba(255,255,255,0.04);
+}
+.grp-block {
+  padding: 16px 0; border-bottom: 1px solid #1f1f23;
+}
+.grp-block:last-child { border-bottom: 0; }
+.grp-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 10px;
+}
+.grp-title {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 16px; font-weight: 700; color: #fff;
+}
+.grp-title i { font-size: 17px; color: #fff; width: 22px; text-align: center; }
+.grp-set-btn {
+  border: 0; background: none; color: #c026d3; font-size: 14px; font-weight: 700;
+  cursor: pointer; padding: 4px 2px; white-space: nowrap;
+}
+.grp-set-btn:active { opacity: 0.7; }
+
+.grp-emojis {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.emo-bubble {
+  width: 34px; height: 34px; border-radius: 50%; background: #232326;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px;
+}
+
+/* Các mục ngân sách đã đặt trong nhóm */
+.grp-items { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.bud-row {
+  background: #1a1a1d; border-radius: 14px; padding: 11px 13px; cursor: pointer;
+  border: 1px solid #27272a; transition: background 0.15s;
+}
+.bud-row:active { background: #222226; }
+.bud-row-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
+.bud-row-name { font-size: 14px; font-weight: 700; color: #f4f4f5; }
+.bud-row-amt { font-size: 12.5px; color: #a1a1aa; font-weight: 600; white-space: nowrap; }
+.bud-row-amt b { color: #fff; }
+.bud-mini-track { width: 100%; height: 6px; border-radius: 99px; background: #27272a; overflow: hidden; }
+.bud-mini-fill { height: 100%; border-radius: 99px; background: #c026d3; }
+.bud-mini-fill.warn { background: var(--amber); }
+.bud-mini-fill.danger { background: var(--red); }
+
+/* Tabbar dưới cùng (icon Ví sáng tím) */
+.tabbar {
+  display: flex; align-items: center; justify-content: space-around;
+  padding: 12px 10px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: #0a0a0c; border-top: 1px solid #1f1f23; flex-shrink: 0;
+}
+.tabbar a {
+  color: #71717a; font-size: 22px; text-decoration: none;
+  width: 52px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 12px; transition: color 0.15s;
+}
+.tabbar a.on { color: var(--purple-bright); }
+
+/* Bottom-Sheet Đặt Ngân Sách */
+.sheet-overlay {
+  position: absolute; inset: 0; z-index: 60; background: rgba(0,0,0,0.75);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.sheet-box {
+  width: 100%; background: #18181b; border-radius: 28px 28px 0 0;
+  padding: 20px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #27272a; max-height: 88%; overflow-y: auto;
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.sheet-head h3 { font-size: 17px; font-weight: 700; color: #fff; }
+.sheet-close {
+  width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: #27272a; color: #fff; font-size: 15px; cursor: pointer;
+}
+.s-field { margin-bottom: 14px; }
+.s-field label { display: block; font-size: 12.5px; color: #a1a1aa; font-weight: 600; margin-bottom: 6px; }
+.s-field input, .s-field select {
+  width: 100%; padding: 13px 14px; border-radius: 14px; border: 1px solid #3f3f46;
+  background: #09090b; color: #fff; font-size: 15px; outline: none; font-family: inherit;
+}
+.s-field input:focus, .s-field select:focus { border-color: var(--purple-bright); }
+.quick-amts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.quick-amts button {
+  padding: 9px 6px; border-radius: 10px; border: 1px solid #3f3f46;
+  background: #09090b; color: #e4e4e7; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.quick-amts button:active { border-color: var(--purple-bright); color: var(--purple-bright); }
+.sheet-actions { display: flex; gap: 10px; margin-top: 6px; }
+.btn-del-bud {
+  padding: 14px 16px; border-radius: 999px; border: 1px solid rgba(239,68,68,0.4);
+  background: rgba(239,68,68,0.12); color: #ef4444; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
+.bud-toast {
+  position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%);
+  z-index: 90; background: #27272a; color: #fff; padding: 10px 18px;
+  border-radius: 99px; font-size: 13px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+</style>
+</head>
+<body>
+<a href="portal.html" class="pc-back-portal" title="Quay về Cổng Không Gian"><i class="fa-solid fa-arrow-left"></i> Về Cổng</a>
+<div class="app-shell app-container">
+  <aside class="app-sidebar sidebar" id="appSidebar">
+    <div class="brand-logo-circle" title="Cổng Không Gian Làm Việc (Portal Hub)" onclick="window.location.href='portal.html'" style="cursor: pointer;">
+      <i class="fa-solid fa-bolt"></i>
+    </div>
+    <nav class="sidebar-menu">
+      <a href="feed.html" class="menu-item active" title="Ứng dụng điện thoại">
+        <i class="fa-solid fa-mobile-screen-button"></i>
+        <span class="tooltip">Ứng dụng điện thoại</span>
+      </a>
+      <a href="portal.html" class="menu-item" title="Cổng Không Gian">
+        <i class="fa-solid fa-layer-group"></i>
+        <span class="tooltip">Đổi không gian</span>
+      </a>
+    </nav>
+    <div class="sidebar-bottom">
+      <a href="portal.html" class="menu-item" title="Về Cổng">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span class="tooltip">Về Cổng</span>
+      </a>
+      <a href="account.html" class="menu-item" title="Cài đặt">
+        <i class="fa-solid fa-gear"></i>
+        <span class="tooltip">Cài đặt</span>
+      </a>
+    </div>
+  </aside>
+
+  <main class="main-content app-main stage">
+    <div class="phone-frame">
+      <!-- Top Bar -->
+      <header class="bud-top">
+        <button type="button" class="bud-month-btn" id="btnPrevM" aria-label="Tháng trước"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="bud-title-wrap">
+          <h1 class="bud-title">Ngân sách chi tiêu</h1>
+          <div class="bud-sub-month" id="monthLabel">Tháng 11/2026</div>
+        </div>
+        <button type="button" class="bud-month-btn" id="btnNextM" aria-label="Tháng sau"><i class="fa-solid fa-chevron-right"></i></button>
+      </header>
+
+      <!-- Scroll Content -->
+      <div class="bud-scroll">
+        <!-- Hero Card: Empty State OR Monthly Summary -->
+        <div class="b-card" id="heroCard">
+          <div class="empty-hero" id="emptyHero">
+            <span class="empty-emoji">💸</span>
+            <h2>Bạn chưa đặt ngân sách chi tiêu tháng này</h2>
+            <p class="empty-quote">"Lập ngân sách là việc bạn chỉ cho tiền của mình phải đi đâu, thay vì phải tự hỏi nó đã đi đâu mất vào cuối tháng."<br>– Warren Buffett –</p>
+            <button type="button" class="btn-purple-pill" id="btnSetNow">Đặt ngân sách ngay</button>
+          </div>
+
+          <div class="hide" id="summaryHero">
+            <div class="ov-head">
+              <span class="ov-label">Tổng ngân sách tháng</span>
+              <span class="ov-pct" id="ovPct">0%</span>
+            </div>
+            <div class="ov-big" id="ovLimit">0 đ</div>
+            <div class="ov-sub" id="ovSub">Đã chi 0 đ • Còn lại 0 đ</div>
+            <div class="prog-track"><div class="prog-fill" id="ovFill" style="width:0%"></div></div>
+            <button type="button" class="btn-purple-pill" id="btnAddMoreBudget" style="padding:12px 16px; font-size:14.5px;">+ Đặt thêm ngân sách</button>
+          </div>
+        </div>
+
+        <!-- 4 Nhóm Ngân Sách (Chuẩn Ảnh Mẫu) -->
+        <div class="groups-card" id="groupsCard"></div>
+      </div>
+
+      <!-- Bottom Tabbar (Icon Ví sáng tím) -->
+      <nav class="tabbar">
+        <a href="calendar.html" title="Lịch"><i class="fa-solid fa-calendar-days"></i></a>
+        <a href="feed-camera.html" title="Trang chủ (Camera)"><i class="fa-solid fa-house"></i></a>
+        <a href="mobile_budget.html" class="on" title="Ngân sách"><i class="fa-solid fa-wallet"></i></a>
+        <a href="mobile_map.html" title="Bản đồ"><i class="fa-solid fa-map"></i></a>
+      </nav>
+
+      <!-- Bottom Sheet Đặt / Sửa Ngân Sách -->
+      <div class="sheet-overlay hide" id="budgetSheet">
+        <div class="sheet-box">
+          <div class="sheet-head">
+            <h3 id="sheetTitle">Đặt ngân sách chi tiêu</h3>
+            <button type="button" class="sheet-close" id="btnCloseSheet"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <form id="budgetForm">
+            <div class="s-field">
+              <label for="bCategory">Danh mục chi tiêu</label>
+              <select id="bCategory" required></select>
+            </div>
+            <div class="s-field">
+              <label for="bAmount">Hạn mức tháng này (VNĐ)</label>
+              <input type="number" id="bAmount" min="10000" step="10000" placeholder="Ví dụ: 3000000" required>
+            </div>
+            <div class="quick-amts">
+              <button type="button" data-amt="1000000">1 triệu</button>
+              <button type="button" data-amt="2000000">2 triệu</button>
+              <button type="button" data-amt="3000000">3 triệu</button>
+              <button type="button" data-amt="5000000">5 triệu</button>
+            </div>
+            <div class="s-field">
+              <label for="bThreshold">Cảnh báo khi chi đạt (%)</label>
+              <input type="number" id="bThreshold" min="10" max="100" value="80">
+            </div>
+            <div class="sheet-actions">
+              <button type="button" class="btn-del-bud hide" id="btnDelBudget"><i class="fa-solid fa-trash-can"></i></button>
+              <button type="submit" class="btn-purple-pill" id="btnSaveBudget" style="flex:1; padding:14px;">Lưu ngân sách</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="bud-toast hide" id="budToast"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const now = new Date();
+  let curMonth = now.getMonth() + 1;
+  let curYear = now.getFullYear();
+  let expenseCats = [];
+  let budgets = [];
+  let editingBudgetId = null;
+
+  // 4 nhóm hiển thị chuẩn ảnh mẫu, tự động phân loại danh mục thật từ DB vào từng nhóm
+  const GROUPS = [
+    {
+      key: 'fixed',
+      title: 'Cố định',
+      icon: 'fa-house',
+      emojis: ['🏠', '❤️'],
+      match: /nhà|phòng|hóa đơn|tiện ích|điện|nước|internet|sức khỏe|y tế|bảo hiểm|cố định/i
+    },
+    {
+      key: 'essential',
+      title: 'Nhu cầu thiết yếu',
+      icon: 'fa-cart-shopping',
+      emojis: ['☕', '🥐', '🥦', '💡', '🛵', '🥤'],
+      match: /ăn|uống|chợ|di chuyển|xăng|xe|thiết yếu|sinh hoạt|cà phê/i
+    },
+    {
+      key: 'enjoy',
+      title: 'Hưởng thụ & Giải trí',
+      icon: 'fa-water',
+      emojis: ['🛍️', '🤑', '✈️'],
+      match: /mua sắm|giải trí|du lịch|làm đẹp|thời trang|quà|hưởng thụ|xem phim/i
+    },
+    {
+      key: 'edu',
+      title: 'Giáo dục',
+      icon: 'fa-book-open',
+      emojis: ['📚'],
+      match: /giáo dục|học|sách|khóa học|đào tạo|khác/i
+    }
+  ];
+
+  function showToast(msg) {
+    const t = $('budToast');
+    t.textContent = msg;
+    t.classList.remove('hide');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.add('hide'), 2400);
+  }
+
+  function fmtMoney(n) {
+    return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ';
+  }
+
+  function classifyGroup(catName) {
+    const s = String(catName || '');
+    for (const g of GROUPS) {
+      if (g.match.test(s)) return g.key;
+    }
+    return 'edu';
+  }
+
+  async function loadAll() {
+    $('monthLabel').textContent = `Tháng ${curMonth}/${curYear}`;
+    try {
+      const [catRes, budRes] = await Promise.all([
+        fetch('../api/category/list.php', { credentials: 'include' }),
+        fetch(`../api/budget/get.php?month=${curMonth}&year=${curYear}`, { credentials: 'include' })
+      ]);
+
+      if (catRes.status === 401 || budRes.status === 401) {
+        location.href = 'login.html';
+        return;
+      }
+
+      if (catRes.ok) {
+        const cj = await catRes.json();
+        const raw = Array.isArray(cj.data) ? cj.data : (Array.isArray(cj) ? cj : []);
+        expenseCats = raw.filter(c => (c.type || 'expense') === 'expense');
+      }
+
+      if (budRes.ok) {
+        const bj = await budRes.json();
+        budgets = Array.isArray(bj.data) ? bj.data : [];
+      } else {
+        budgets = [];
+      }
+    } catch (_) {
+      budgets = [];
+    }
+    renderUI();
+  }
+
+  function renderUI() {
+    // 1. Hero Card
+    if (!budgets.length) {
+      $('emptyHero').classList.remove('hide');
+      $('summaryHero').classList.add('hide');
+    } else {
+      $('emptyHero').classList.add('hide');
+      $('summaryHero').classList.remove('hide');
+      const totalLimit = budgets.reduce((s, b) => s + Number(b.amount || 0), 0);
+      const totalSpent = budgets.reduce((s, b) => s + Number(b.spent_amount || 0), 0);
+      const remain = totalLimit - totalSpent;
+      const pct = totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
+
+      $('ovLimit').textContent = fmtMoney(totalLimit);
+      $('ovPct').textContent = `${pct}%`;
+      $('ovSub').textContent = remain >= 0
+        ? `Đã chi ${fmtMoney(totalSpent)} • Còn lại ${fmtMoney(remain)}`
+        : `Đã chi ${fmtMoney(totalSpent)} • Vượt ${fmtMoney(Math.abs(remain))}`;
+
+      const fill = $('ovFill');
+      fill.style.width = Math.min(100, pct) + '%';
+      fill.className = 'prog-fill' + (pct >= 100 ? ' danger' : pct >= 80 ? ' warn' : '');
+    }
+
+    // 2. Render 4 Groups
+    const budgetsByGroup = { fixed: [], essential: [], enjoy: [], edu: [] };
+    budgets.forEach(b => {
+      const k = classifyGroup(b.category_name);
+      budgetsByGroup[k].push(b);
+    });
+
+    $('groupsCard').innerHTML = GROUPS.map(g => {
+      const list = budgetsByGroup[g.key] || [];
+      const itemsHtml = list.length ? `
+        <div class="grp-items">
+          ${list.map(b => {
+            const pct = Math.round(Number(b.percentage || 0));
+            const cls = pct >= 100 ? 'danger' : (pct >= Number(b.alert_threshold || 80) ? 'warn' : '');
+            return `<div class="bud-row" data-edit-id="${b.id}">
+              <div class="bud-row-top">
+                <span class="bud-row-name">${b.category_name}</span>
+                <span class="bud-row-amt"><b>${fmtMoney(b.spent_amount)}</b> / ${fmtMoney(b.amount)}</span>
+              </div>
+              <div class="bud-mini-track"><div class="bud-mini-fill ${cls}" style="width:${Math.min(100, pct)}%"></div></div>
+            </div>`;
+          }).join('')}
+        </div>` : '';
+
+      return `
+        <div class="grp-block">
+          <div class="grp-head">
+            <div class="grp-title"><i class="fa-solid ${g.icon}"></i> <span>${g.title}</span></div>
+            <button type="button" class="grp-set-btn" data-group="${g.key}">Đặt ngân sách</button>
+          </div>
+          <div class="grp-emojis">
+            ${g.emojis.map(em => `<span class="emo-bubble">${em}</span>`).join('')}
+          </div>
+          ${itemsHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openBudgetSheet({ groupKey = null, budget = null } = {}) {
+    editingBudgetId = budget ? budget.id : null;
+    $('sheetTitle').textContent = budget ? `Sửa ngân sách • ${budget.category_name}` : 'Đặt ngân sách chi tiêu';
+    $('btnDelBudget').classList.toggle('hide', !budget);
+
+    const sel = $('bCategory');
+    let list = expenseCats;
+    if (groupKey && !budget) {
+      const matched = expenseCats.filter(c => classifyGroup(c.name) === groupKey);
+      if (matched.length) list = [...matched, ...expenseCats.filter(c => classifyGroup(c.name) !== groupKey)];
+    }
+    sel.innerHTML = list.length
+      ? list.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+      : '<option value="1">Ăn uống</option>';
+
+    if (budget) {
+      sel.value = budget.category_id;
+      $('bAmount').value = Math.round(Number(budget.amount || 0));
+      $('bThreshold').value = Number(budget.alert_threshold || 80);
+    } else {
+      $('bAmount').value = '';
+      $('bThreshold').value = 80;
+    }
+
+    $('budgetSheet').classList.remove('hide');
+    setTimeout(() => $('bAmount').focus(), 100);
+  }
+
+  // Events
+  $('btnPrevM').onclick = () => {
+    curMonth--;
+    if (curMonth < 1) { curMonth = 12; curYear--; }
+    loadAll();
+  };
+  $('btnNextM').onclick = () => {
+    curMonth++;
+    if (curMonth > 12) { curMonth = 1; curYear++; }
+    loadAll();
+  };
+
+  $('btnSetNow').onclick = () => openBudgetSheet();
+  $('btnAddMoreBudget').onclick = () => openBudgetSheet();
+
+  $('groupsCard').addEventListener('click', e => {
+    const setBtn = e.target.closest('[data-group]');
+    if (setBtn) {
+      openBudgetSheet({ groupKey: setBtn.dataset.group });
+      return;
+    }
+    const row = e.target.closest('[data-edit-id]');
+    if (row) {
+      const b = budgets.find(x => String(x.id) === String(row.dataset.editId));
+      if (b) openBudgetSheet({ budget: b });
+    }
+  });
+
+  $('btnCloseSheet').onclick = () => $('budgetSheet').classList.add('hide');
+  $('budgetSheet').onclick = e => { if (e.target === $('budgetSheet')) $('budgetSheet').classList.add('hide'); };
+
+  document.querySelectorAll('.quick-amts button').forEach(btn => {
+    btn.onclick = () => { $('bAmount').value = btn.dataset.amt; };
+  });
+
+  $('budgetForm').onsubmit = async e => {
+    e.preventDefault();
+    const categoryId = Number($('bCategory').value);
+    const amount = Number($('bAmount').value);
+    const threshold = Number($('bThreshold').value) || 80;
+    if (!categoryId || !amount || amount <= 0) return showToast('Vui lòng nhập số tiền hợp lệ');
+
+    const btn = $('btnSaveBudget');
+    btn.disabled = true;
+    btn.textContent = 'Đang lưu...';
+    try {
+      const r = await fetch('../api/budget/set.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category_id: categoryId,
+          amount,
+          month: curMonth,
+          year: curYear,
+          alert_threshold: threshold
+        })
+      });
+      const j = await r.json();
+      if (!r.ok || j.success === false) throw new Error(j.message || 'Không thể lưu ngân sách');
+      $('budgetSheet').classList.add('hide');
+      showToast('Đã lưu ngân sách thành công!');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message || 'Có lỗi xảy ra');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lưu ngân sách';
+    }
+  };
+
+  $('btnDelBudget').onclick = async () => {
+    if (!editingBudgetId) return;
+    if (!confirm('Bạn có chắc muốn xóa ngân sách này?')) return;
+    try {
+      const r = await fetch('../api/budget/delete.php', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: editingBudgetId })
+      });
+      const j = await r.json();
+      if (!r.ok || j.success === false) throw new Error(j.message || 'Không thể xóa');
+      $('budgetSheet').classList.add('hide');
+      showToast('Đã xóa ngân sách');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message || 'Có lỗi xảy ra');
+    }
+  };
+
+  loadAll();
+})();
+</script>
+</body>
+</html>

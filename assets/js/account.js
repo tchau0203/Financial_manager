@@ -34,12 +34,14 @@
     try {
       const d = await api('../api/auth/me.php');
       u = d.user || d;
-      $('userName').textContent = u.full_name || u.name || u.username || '';
+      if ($('userName')) $('userName').textContent = u.full_name || u.name || u.username || '';
     } catch (e) {}
-    $('logoutBtn').onclick = async () => {
-      try { await api('../api/auth/logout.php', { method: 'POST' }); } catch (e) {}
-      location.href = 'login.html';
-    };
+    if ($('logoutBtn')) {
+      $('logoutBtn').onclick = async () => {
+        try { await api('../api/auth/logout.php', { method: 'POST' }); } catch (e) {}
+        location.href = 'login.html';
+      };
+    }
     return u;
   }
 
@@ -52,22 +54,51 @@
     $('bankCode').innerHTML = '<option value="">-- Chọn ngân hàng --</option>' + BANKS.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
   }
 
+  let cachedUser = {};
+
   // Dữ liệu gửi lên api/account/update.php: luôn gửi đủ để không làm mất trường khác
   const payload = () => ({
-    full_name: $('fullName') ? $('fullName').value.trim() : '',
-    email: $('email') ? $('email').value.trim() : '',
+    full_name: ($('fullName') && $('fullName').value.trim()) || cachedUser.full_name || '',
+    email: ($('email') && $('email').value.trim()) || cachedUser.email || '',
     email_alerts: $('emailAlert') && $('emailAlert').checked ? 1 : 0,
     bank_code: $('bankCode') ? $('bankCode').value : '',
-    bank_account: $('bankAcc') ? $('bankAcc').value.replace(/\s/g, '') : ''
+    bank_account: $('bankAcc') ? $('bankAcc').value.replace(/\s/g, '') : '',
+    bank_account_name: $('bankAccName') ? $('bankAccName').value.trim().toUpperCase() : ''
   });
+
+  function updateBankQrPreview() {
+    const code = $('bankCode') ? $('bankCode').value.trim() : '';
+    const acc = $('bankAcc') ? $('bankAcc').value.replace(/\s/g, '') : '';
+    const name = $('bankAccName') ? $('bankAccName').value.trim().toUpperCase() : '';
+    const box = $('bankQrPreviewBox');
+    const img = $('bankQrPreviewImg');
+    const cap = $('bankQrPreviewCaption');
+    const tag = $('bankStatusTag');
+    const clr = $('btnClearBank');
+    const valid = !!(code && /^\d{6,20}$/.test(acc));
+    if (tag) tag.style.display = valid ? 'inline-flex' : 'none';
+    if (clr) clr.style.display = (code || acc) ? 'inline-flex' : 'none';
+    if (!box || !img) return;
+    if (valid) {
+      const qs = name ? `?accountName=${encodeURIComponent(name)}` : '';
+      img.src = `https://img.vietqr.io/image/${encodeURIComponent(code)}-${encodeURIComponent(acc)}-compact2.png${qs}`;
+      if (cap) cap.textContent = `${acc}${name ? ' • ' + name : ''}`;
+      box.style.display = 'block';
+    } else {
+      box.style.display = 'none';
+    }
+  }
 
   // ===== Thông tin cá nhân + công tắc email =====
   initUser().then(u => {
+    cachedUser = u || {};
     if ($('fullName')) $('fullName').value = u.full_name || u.name || '';
     if ($('email')) $('email').value = u.email || '';
     if ($('emailAlert')) $('emailAlert').checked = !!+(u.email_alerts ?? u.email_notifications ?? 0);
     if ($('bankCode')) $('bankCode').value = u.bank_code ?? '';
     if ($('bankAcc')) $('bankAcc').value = u.bank_account ?? '';
+    if ($('bankAccName')) $('bankAccName').value = u.bank_account_name ?? '';
+    updateBankQrPreview();
     initAvatarControls(u);
     initLoginSessionInfo(u);
     if (window.HeaderNav) window.HeaderNav.updateUser(u);
@@ -188,14 +219,21 @@
     };
   }
 
-  $('profileForm').onsubmit = async e => {
-    e.preventDefault();
-    try {
-      await post('../api/account/update.php', payload());
-      $('userName').textContent = $('fullName').value.trim();
-      toast('Đã cập nhật thông tin');
-    } catch (err) { toast(err.message, true); }
-  };
+  if ($('profileForm')) {
+    $('profileForm').onsubmit = async e => {
+      e.preventDefault();
+      try {
+        await post('../api/account/update.php', payload());
+        const updatedName = $('fullName') ? $('fullName').value.trim() : '';
+        const updatedEmail = $('email') ? $('email').value.trim() : '';
+        if ($('userName')) $('userName').textContent = updatedName;
+        if (window.HeaderNav && typeof window.HeaderNav.updateUser === 'function') {
+          window.HeaderNav.updateUser({ full_name: updatedName, email: updatedEmail });
+        }
+        toast('Đã cập nhật thông tin thành công!');
+      } catch (err) { toast(err.message, true); }
+    };
+  }
 
   // [HUY T2] Chức năng 4: bật/tắt email cảnh báo, lưu ngay khi gạt công tắc
   $('emailAlert').onchange = async e => {
@@ -207,6 +245,22 @@
   };
 
   // [HUY T3] Lưu thông tin tài khoản ngân hàng
+  if ($('bankCode')) $('bankCode').addEventListener('change', updateBankQrPreview);
+  if ($('bankAcc')) $('bankAcc').addEventListener('input', updateBankQrPreview);
+  if ($('bankAccName')) $('bankAccName').addEventListener('input', updateBankQrPreview);
+  if ($('btnClearBank')) {
+    $('btnClearBank').onclick = async () => {
+      if (!confirm('Bạn có chắc muốn xóa thông tin số tài khoản ngân hàng?')) return;
+      if ($('bankCode')) $('bankCode').value = '';
+      if ($('bankAcc')) $('bankAcc').value = '';
+      if ($('bankAccName')) $('bankAccName').value = '';
+      try {
+        await post('../api/account/update.php', payload());
+        updateBankQrPreview();
+        toast('Đã xóa tài khoản ngân hàng');
+      } catch (err) { toast(err.message, true); }
+    };
+  }
   if ($('bankForm')) {
     $('bankForm').onsubmit = async e => {
       e.preventDefault();
@@ -215,7 +269,8 @@
         return toast('Chọn ngân hàng và nhập số tài khoản (6–20 chữ số)', true);
       try {
         await post('../api/account/update.php', payload());
-        toast('Đã lưu tài khoản ngân hàng');
+        updateBankQrPreview();
+        toast('Đã lưu tài khoản ngân hàng thành công!');
       } catch (err) { toast(err.message, true); }
     };
   }

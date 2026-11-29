@@ -479,7 +479,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     credentials: 'same-origin',
-                    body: JSON.stringify({ action: 'test_mail' })
+                    body: JSON.stringify({ action: 'test_mail', target_email: (document.getElementById('mail_user')?.value || document.getElementById('mail_from')?.value || 'cashmanager.contact@gmail.com').trim() })
                 });
                 const j = await res.json();
                 if (j.success) {

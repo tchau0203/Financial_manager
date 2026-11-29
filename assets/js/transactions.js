@@ -566,6 +566,54 @@
         }
     }
 
+    function prependOptimisticTxRow(payload, tempId) {
+        const tbodyId = currentTab === 'all' ? 'tbodyAll' : (currentTab === 'expense' ? 'tbodyExpense' : 'tbodyIncome');
+        const tbody = $(tbodyId);
+        if (!tbody) return;
+        const cat = categories.find(c => Number(c.id) === Number(payload.category_id));
+        const isInc = payload.type === 'income';
+        const dParts = String(payload.transaction_date || '').split('-');
+        const dateFmt = dParts.length === 3 ? `${dParts[2]}/${dParts[1]}/${dParts[0]}` : payload.transaction_date;
+        const amtFmt = new Intl.NumberFormat('vi-VN').format(Math.round(payload.amount || 0)) + ' đ';
+        const syncBadge = `<span class="offline-sync-badge" style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;">⏳ Đang đồng bộ</span>`;
+
+        const tr = document.createElement('tr');
+        tr.dataset.offlineTempId = String(tempId);
+        tr.innerHTML = currentTab === 'all'
+            ? `<td>${escapeHtml(dateFmt)}</td>
+               <td><span class="badge ${isInc ? 'badge-success' : 'badge-danger'}">${isInc ? 'Thu nhập' : 'Chi tiêu'}</span></td>
+               <td>${escapeHtml(cat ? cat.name : 'Danh mục')}</td>
+               <td>${escapeHtml(payload.note || '—')} ${syncBadge}</td>
+               <td>${escapeHtml(payload.payment_method || 'Tiền mặt')}</td>
+               <td style="text-align:right;font-weight:700;color:${isInc ? '#10b981' : '#ef4444'}">${isInc ? '+' : '-'}${amtFmt}</td>
+               <td style="text-align:center;color:var(--text-muted);font-size:12px;">Chờ sync</td>`
+            : `<td>${escapeHtml(dateFmt)}</td>
+               <td>${escapeHtml(cat ? cat.name : 'Danh mục')}</td>
+               <td>${escapeHtml(payload.note || '—')} ${syncBadge}</td>
+               <td>${escapeHtml(payload.payment_method || 'Tiền mặt')}</td>
+               <td style="text-align:right;font-weight:700;color:${isInc ? '#10b981' : '#ef4444'}">${isInc ? '+' : '-'}${amtFmt}</td>
+               <td style="text-align:center;color:var(--text-muted);font-size:12px;">Chờ sync</td>`;
+        if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+        tbody.prepend(tr);
+    }
+
+    window.addEventListener('offline-tx-synced', (ev) => {
+        const detail = ev.detail || {};
+        const tid = detail.offline_temp_id || detail.tempId;
+        if (tid) {
+            const row = document.querySelector(`tr[data-offline-temp-id="${tid}"]`);
+            if (row) {
+                const badge = row.querySelector('.offline-sync-badge');
+                if (badge) {
+                    badge.style.background = '#d1fae5';
+                    badge.style.color = '#065f46';
+                    badge.textContent = '✓';
+                }
+            }
+        }
+        setTimeout(() => loadTransactions(currentTab), 500);
+    });
+
     // Submit lưu giao dịch (Thêm hoặc Sửa)
     async function handleSaveTransaction(e) {
         e.preventDefault();
@@ -594,6 +642,22 @@
         }
 
         if (txId) payload.id = Number(txId);
+
+        // Nếu là thêm giao dịch mới -> đi qua OfflineQueue (saveTransaction)
+        if (!txId && typeof window.saveTransaction === 'function') {
+            try {
+                const res = await window.saveTransaction(payload);
+                closeModalTx();
+                if (res && res.synced) {
+                    loadTransactions(currentTab);
+                } else if (res) {
+                    prependOptimisticTxRow(payload, res.tempId);
+                }
+            } catch (err) {
+                alert('Lỗi: ' + err.message);
+            }
+            return;
+        }
 
         const endpoint = txId ? '../api/transaction/edit.php' : '../api/transaction/add.php';
 

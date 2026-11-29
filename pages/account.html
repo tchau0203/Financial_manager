@@ -344,6 +344,46 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
         </form>
       </div>
 
+      <!-- [VIETQR] Tài khoản ngân hàng nhận tiền (Phục vụ thanh toán Quỹ chung) -->
+      <div class="card" id="cardBankAccount">
+        <div class="row" style="margin-bottom: 12px; align-items: flex-start;">
+          <div>
+            <h3><i class="fa-solid fa-building-columns" style="color:var(--primary); margin-right:6px;"></i> Tài khoản ngân hàng (VietQR)</h3>
+            <p class="muted" style="margin-top:4px; font-size:13px;">Lưu số tài khoản ngân hàng để tự động tạo mã VietQR khi chia tiền hoặc quyết toán trong Quỹ chung.</p>
+          </div>
+          <span class="tag ok" id="bankStatusTag" style="display:none; font-size:12px;">Đã liên kết</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: minmax(260px, 1fr) auto; gap:20px; align-items:start;">
+          <form id="bankForm">
+            <div class="field">
+              <label for="bankCode">Ngân hàng</label>
+              <select id="bankCode">
+                <option value="">-- Chọn ngân hàng --</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bankAcc">Số tài khoản ngân hàng</label>
+              <input type="text" id="bankAcc" inputmode="numeric" maxlength="20" placeholder="Ví dụ: 0123456789 (6-20 chữ số)">
+            </div>
+            <div class="field">
+              <label for="bankAccName">Tên chủ tài khoản <small class="muted">(tùy chọn, in hoa không dấu)</small></label>
+              <input type="text" id="bankAccName" maxlength="100" placeholder="Ví dụ: NGUYEN VAN A" style="text-transform:uppercase;">
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+              <button type="submit" class="btn"><i class="fa-solid fa-floppy-disk"></i> Lưu số tài khoản</button>
+              <button type="button" class="btn ghost" id="btnClearBank" style="display:none;"><i class="fa-solid fa-trash-can"></i> Xóa tài khoản</button>
+            </div>
+          </form>
+
+          <div id="bankQrPreviewBox" style="display:none; text-align:center; padding:12px; border:1px dashed var(--border, #cbd5e1); border-radius:12px; background:var(--bg-card, #fff); min-width:170px;">
+            <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--primary);"><i class="fa-solid fa-qrcode"></i> Xem trước VietQR</div>
+            <img id="bankQrPreviewImg" src="" alt="Mã VietQR" style="width:150px; height:150px; object-fit:contain; border-radius:8px; background:#fff; padding:4px;">
+            <div id="bankQrPreviewCaption" style="font-size:11.5px; color:var(--muted); margin-top:6px;"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- [HUY T2] Chức năng 4: bật/tắt email cảnh báo -->
       <div class="card">
         <div class="row">
@@ -677,7 +717,7 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
 <script src="../assets/js/pwa.js"></script>
 <script src="../assets/js/i18n.js?v=20261127"></script>
 <script src="../assets/js/header_nav.js?v=20261127_m5"></script>
-<script src="../assets/js/account.js"></script>
-<script src="../assets/js/ai_chat_widget.js?v=20261128"></script>
+<script src="../assets/js/account.js?v=20261128_bank"></script>
+<script src="../assets/js/ai_chat_widget.js?v=20261128_bank"></script>
 </body>
 </html>

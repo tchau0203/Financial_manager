@@ -504,6 +504,10 @@
 
                 <!-- Right Action & Date Pill -->
                 <div class="header-right">
+                    <button type="button" id="btnManualSync" onclick="if(window.syncQueue)window.syncQueue({silentWhenEmpty:false});" title="Đồng bộ giao dịch lưu tạm" style="position:relative; display:inline-flex; align-items:center; gap:6px; padding:0.45rem 0.9rem; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-size:0.82rem; font-weight:600; cursor:pointer;">
+                        <span>🔄 Đồng bộ thủ công</span>
+                        <span id="pendingSyncBadge" style="display:none; position:absolute; top:-6px; right:-6px; min-width:19px; height:19px; padding:0 5px; border-radius:999px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; align-items:center; justify-content:center; border:2px solid #fff;">0</span>
+                    </button>
                     <button type="button" class="btn-ai-header" onclick="window.location.href='dashboard.html'" title="Trợ lý tài chính AI">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                         <span>Trợ lý AI</span>
@@ -987,8 +991,10 @@
 
     <!-- JS Controllers -->
     <script src="../assets/js/pwa.js"></script>
+    <script src="../assets/js/header_nav.js?v=20261128_admin"></script>
+    <script src="../assets/js/offline-queue.js?v=20261129"></script>
     <script src="../assets/js/location_picker.js?v=20261128"></script>
-    <script src="../assets/js/transactions.js?v=20261128_v2"></script>
+    <script src="../assets/js/transactions.js?v=20261129"></script>
     <script src="../assets/js/ai_chat_widget.js?v=20261128"></script>
 </body>
 </html>

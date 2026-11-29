@@ -615,9 +615,13 @@
 
         if (nameEl) nameEl.textContent = name;
         if (avatarEl) {
-            if (avatarUrl) {
+            let finalAvatar = avatarUrl;
+            if (finalAvatar && !/^https?:\/\//i.test(finalAvatar) && !finalAvatar.startsWith('data:') && !finalAvatar.startsWith('/') && !finalAvatar.startsWith('../')) {
+                finalAvatar = (isPagesDir ? '../' : './') + finalAvatar.replace(/^\.?\//, '');
+            }
+            if (finalAvatar) {
                 avatarEl.style.background = 'transparent';
-                avatarEl.innerHTML = `<img src="${avatarUrl}" alt="${name}" onerror="this.onerror=null; this.parentElement.style.background='#4e342e'; this.parentElement.textContent='${initial}';">`;
+                avatarEl.innerHTML = `<img src="${finalAvatar}" alt="${name}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" onerror="this.onerror=null; this.parentElement.style.background='#4e342e'; this.parentElement.textContent='${initial}';">`;
             } else {
                 avatarEl.style.background = '#4e342e';
                 avatarEl.textContent = initial;
@@ -629,21 +633,21 @@
         if (oldUserEl) oldUserEl.textContent = name;
 
         // Xử lý quyền Admin: Chỉ tài khoản có role === 'admin' mới được hiển thị lối tắt quay về Admin
-        if (userData && userData.role === 'admin') {
-            // 1. Thêm vào Dropdown Menu Header
+        if (userData && String(userData.role || '').toLowerCase() === 'admin') {
+            // 1. Thêm vào Dropdown Menu Header (dòng đầu tiên: Trang Quản trị (Admin))
             const dropdown = document.getElementById('userDropdownMenu');
             if (dropdown && !document.getElementById('menuItemAdmin')) {
                 const adminItem = document.createElement('a');
                 adminItem.href = `${basePath}admin/dashboard.html`;
                 adminItem.className = 'user-dropdown-item';
                 adminItem.id = 'menuItemAdmin';
-                adminItem.style.cssText = 'color: #7c3aed; font-weight: 700; background: #f5f3ff; border-radius: 8px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(124, 58, 237, 0.2); padding: 8px 12px;';
+                adminItem.style.cssText = 'color: #7c3aed; font-weight: 700; background: #f5f3ff; border-radius: 8px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(124, 58, 237, 0.2); padding: 8px 12px; text-decoration: none;';
                 adminItem.innerHTML = `<i class="fa-solid fa-shield-halved" style="color:#7c3aed; font-size:1.05rem;"></i><span>Trang Quản trị (Admin)</span>`;
                 dropdown.insertBefore(adminItem, dropdown.firstChild);
             }
 
-            // 2. Thêm biểu tượng vào Sidebar Menu người dùng
-            const sidebarMenu = document.querySelector('.sidebar-menu');
+            // 2. Thêm biểu tượng khiên tím vào Sidebar Menu người dùng
+            const sidebarMenu = document.querySelector('.sidebar-menu') || document.querySelector('.app-sidebar nav') || document.querySelector('.sidebar nav');
             if (sidebarMenu && !document.getElementById('sidebarAdminBtn')) {
                 const adminBtn = document.createElement('a');
                 adminBtn.href = `${basePath}admin/dashboard.html`;
@@ -678,9 +682,99 @@
     }
 
     // Nâng cấp khối header hiện tại trên trang
+    function ensureDropdownStyles() {
+        if (document.getElementById('cmHeaderDropdownStyles')) return;
+        const st = document.createElement('style');
+        st.id = 'cmHeaderDropdownStyles';
+        st.textContent = `
+            .user-dropdown-wrapper { position: relative !important; display: inline-flex !important; align-items: center !important; }
+            .user-profile-btn {
+                display: inline-flex !important; align-items: center !important; gap: 6px !important;
+                padding: 4px 8px 4px 4px !important; border-radius: 999px !important;
+                border: 1px solid #e2e8f0 !important; background: #ffffff !important; cursor: pointer !important;
+                transition: box-shadow 0.15s ease !important;
+            }
+            .user-profile-btn:hover { box-shadow: 0 2px 8px rgba(15,23,42,0.1) !important; }
+            .user-avatar-circle, #headerAvatar {
+                width: 32px !important; height: 32px !important; min-width: 32px !important; min-height: 32px !important;
+                border-radius: 50% !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+                font-size: 14px !important; font-weight: 700 !important; line-height: 1 !important;
+                padding: 0 !important; margin: 0 !important; letter-spacing: 0 !important;
+                color: #ffffff !important; overflow: hidden !important; flex-shrink: 0 !important;
+            }
+            .user-avatar-circle img, #headerAvatar img {
+                width: 100% !important; height: 100% !important; object-fit: cover !important;
+                display: block !important; border-radius: 50% !important;
+            }
+            .user-dropdown-menu {
+                display: none !important;
+                position: absolute !important;
+                top: calc(100% + 10px) !important;
+                right: 0 !important;
+                min-width: 210px !important;
+                background: #ffffff !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 16px !important;
+                padding: 8px !important;
+                box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16) !important;
+                z-index: 99999 !important;
+                flex-direction: column !important;
+                gap: 2px !important;
+            }
+            .user-dropdown-wrapper.active .user-dropdown-menu,
+            .user-dropdown-wrapper.open .user-dropdown-menu,
+            .user-dropdown-menu.show { display: flex !important; }
+            .user-dropdown-item {
+                display: flex !important; align-items: center !important; gap: 10px !important;
+                padding: 10px 12px !important; border-radius: 10px !important;
+                color: #1e293b !important; font-size: 0.9rem !important; font-weight: 600 !important;
+                text-decoration: none !important; white-space: nowrap !important;
+                transition: background 0.15s ease !important;
+            }
+            .user-dropdown-item:hover { background: #f1f5f9 !important; }
+            .user-dropdown-item i { width: 18px !important; text-align: center !important; color: #64748b !important; }
+            .user-dropdown-item.item-logout { color: #ef4444 !important; }
+            .user-dropdown-item.item-logout i { color: #ef4444 !important; }
+            .user-dropdown-item.item-logout:hover { background: #fef2f2 !important; }
+        `;
+        document.head.appendChild(st);
+    }
+
     function upgradeHeader() {
-        // Nếu trang đã dùng Modern Clean Header (.app-header hoặc đã có .header-right) thì không tiêm đè HTML cũ
-        if (document.querySelector('.app-header, .header-search, .header-right')) {
+        ensureDropdownStyles();
+        // Nếu trang dùng Modern Clean Header (.header-right) -> gắn thêm nút Avatar Dropdown gọn đẹp vào cuối .header-right (để TC-05 luôn hoạt động)
+        const modernRight = document.querySelector('.header-right');
+        if (modernRight) {
+            if (!document.getElementById('userDropdownWrapper')) {
+                const avatarHtml = `
+                    <div class="user-dropdown-wrapper" id="userDropdownWrapper" style="position:relative; display:inline-flex; align-items:center;">
+                        <button type="button" class="user-profile-btn" id="userProfileBtn" aria-expanded="false" title="Tài khoản" style="display:inline-flex; align-items:center; gap:6px; padding:4px 8px 4px 4px; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
+                            <span class="user-avatar-circle" id="headerAvatar" style="width:32px; height:32px; border-radius:50%; background:#4e342e; color:#fff; font-weight:700; font-size:0.85rem; display:inline-flex; align-items:center; justify-content:center; overflow:hidden;">A</span>
+                            <span class="user-profile-name" id="headerUserName" style="display:none;">Tài khoản</span>
+                            <i class="fa-solid fa-caret-down user-profile-caret" style="font-size:11px; color:#64748b;"></i>
+                        </button>
+                        <div class="user-dropdown-menu" id="userDropdownMenu" style="min-width:220px; z-index:9999;">
+                            <a href="${basePath}account.html" class="user-dropdown-item" id="menuItemSettings">
+                                <i class="fa-solid fa-sliders"></i>
+                                <span>Cài đặt</span>
+                            </a>
+                            <a href="${basePath}help.html" target="_blank" class="user-dropdown-item" id="menuItemHelp">
+                                <i class="fa-regular fa-circle-question"></i>
+                                <span>Trợ giúp</span>
+                            </a>
+                            <a href="javascript:void(0)" class="user-dropdown-item item-logout" id="menuItemLogout">
+                                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                                <span>Đăng xuất</span>
+                            </a>
+                        </div>
+                    </div>
+                `;
+                modernRight.insertAdjacentHTML('beforeend', avatarHtml);
+            }
+            bindHeaderEvents();
+            return;
+        }
+        if (document.querySelector('.app-header, .header-search')) {
             bindHeaderEvents();
             return;
         }
@@ -758,7 +852,7 @@
                     <i class="fa-solid fa-book-bookmark"></i>
                     <span>Giao dịch</span>
                 </a>
-                <a href="${basePath}feed.html" class="mb-nav-item ${isFeed ? 'active' : ''}">
+                <a href="${basePath}feed-camera.html" class="mb-nav-item ${isFeed ? 'active' : ''}">
                     <i class="fa-solid fa-camera-retro"></i>
                     <span>Bảng tin</span>
                 </a>

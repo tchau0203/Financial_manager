@@ -69,11 +69,22 @@ if ($method === 'POST') {
 
     // Kiểm tra nếu là action test gửi email
     if (($data['action'] ?? '') === 'test_mail') {
-        $testTarget = trim($data['target_email'] ?? '');
+        $testTarget = trim((string)($data['target_email'] ?? ''));
         if (empty($testTarget) || !filter_var($testTarget, FILTER_VALIDATE_EMAIL)) {
-            $st = $pdo->prepare('SELECT email FROM users WHERE id = ? LIMIT 1');
-            $st->execute([$adminId]);
-            $testTarget = $st->fetchColumn() ?: 'cashmanager.contact@gmail.com';
+            // Ưu tiên gửi về đúng hộp thư Gmail SMTP đang cấu hình (cashmanager.contact@gmail.com)
+            // thay vì email nội bộ ảo như admin@cashmanager.local
+            $cfgMail = $pdo->query("SELECT setting_value FROM system_settings WHERE setting_key IN ('mail_user','mail_from')")->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($cfgMail as $em) {
+                $em = trim((string)$em);
+                if ($em !== '' && filter_var($em, FILTER_VALIDATE_EMAIL)) {
+                    $testTarget = $em;
+                    break;
+                }
+            }
+        }
+        if (empty($testTarget) || !filter_var($testTarget, FILTER_VALIDATE_EMAIL)) {
+            $mc = mailConfig();
+            $testTarget = !empty($mc['from']) ? $mc['from'] : 'cashmanager.contact@gmail.com';
         }
 
         $subject = 'Kiểm tra cấu hình Email Hệ thống - CashManager Admin';
@@ -84,6 +95,7 @@ if ($method === 'POST') {
                 <p>Đây là email kiểm tra kết nối SMTP từ hệ thống <b>CashManager</b>. Cấu hình máy chủ gửi thư hoạt động hoàn toàn bình thường!</p>
                 <div style="background:#f1f5f9;padding:12px;border-radius:8px;font-size:13px;color:#475569;">
                     Thời gian gửi: ' . date('d/m/Y H:i:s') . '<br>
+                    Người nhận: ' . htmlspecialchars($testTarget, ENT_QUOTES, 'UTF-8') . '<br>
                     Máy chủ: smtp.gmail.com:587
                 </div>
             </div>
@@ -93,7 +105,7 @@ if ($method === 'POST') {
         if ($sent) {
             jsonResponse(['success' => true, 'message' => "Đã gửi email thử nghiệm thành công tới $testTarget!"]);
         } else {
-            jsonResponse(['success' => false, 'error' => 'Không thể kết nối máy chủ SMTP. Vui lòng kiểm tra lại cấu hình.'], 500);
+            jsonResponse(['success' => false, 'error' => "Không thể gửi email tới $testTarget qua SMTP. Lưu ý: hosting miễn phí InfinityFree có thể chặn cổng SMTP 587/465."], 500);
         }
     }
 

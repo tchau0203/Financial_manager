@@ -12,9 +12,14 @@
 .green{color:var(--green)}.red{color:var(--red)}.muted{color:var(--muted);font-size:13px}.hide{display:none!important}
 .pad{padding:12px}
 
-/* Stage container in app-main */
-.app-main.stage{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:24px;padding:24px;background:radial-gradient(1100px 700px at 50% 20%, #1e293b 0%, #0b1120 100%);overflow-y:auto;position:relative;border-radius:0 28px 28px 0}
-@media(max-width:768px){.app-main.stage{border-radius:28px;padding:12px}}
+/* Stage đồng nhất Web = Điện thoại (ẩn sidebar xanh trên PC để giống hệt điện thoại) */
+body{background:#000000 !important}
+.app-sidebar,.sidebar{display:none !important}
+.app-shell,.app-container{padding:0 !important;margin:0 !important;height:100dvh !important;background:#000000 !important}
+.app-main.stage{flex:1;min-width:0;width:100%;height:100dvh;display:flex;align-items:center;justify-content:center;gap:20px;padding:0;background:#000000;overflow:hidden;position:relative;border-radius:0}
+.pc-back-portal{position:fixed;top:18px;left:18px;z-index:90;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#e4e4e7;font-size:13px;font-weight:600;text-decoration:none;backdrop-filter:blur(10px)}
+.pc-back-portal:hover{background:rgba(255,255,255,.16);color:#fff}
+@media(max-width:768px){.pc-back-portal{display:none !important}}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:#fff;border-bottom:1px solid var(--line)}
 .topbar h1{display:flex;align-items:center;gap:8px;font-size:17px}
 .topbar h1 a{color:var(--muted);text-decoration:none}
@@ -95,8 +100,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:v
 
 
 /* ===== Trình xem kiểu Locket ===== */
-.locket{display:flex;flex-direction:column;align-items:center;width:min(420px,100%);height:min(860px,calc(100vh - 64px));padding:16px 16px 18px;border-radius:38px;background:linear-gradient(180deg,#2b2623 0,#1c1816 100%);box-shadow:0 30px 80px rgba(0,0,0,.55);border:1px solid #3a332f;color:#fafaf9;overflow:hidden}
-@media(max-width:560px){.locket{width:100vw;height:100dvh;border-radius:0;border:0}}
+.locket{display:flex;flex-direction:column;align-items:center;width:min(430px,100vw);height:min(860px,100dvh);padding:16px 16px 18px;border-radius:38px;background:#000000;box-shadow:0 30px 80px rgba(0,0,0,.85);border:1px solid #27272a;color:#fafaf9;overflow:hidden}
+@media(max-width:768px){.locket{width:100vw;height:100dvh;border-radius:0;border:0;box-shadow:none}}
 .l-top{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:12px}
 .l-round{position:relative;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border:0;border-radius:50%;background:rgba(68,64,60,.75);color:#fafaf9;font-size:18px;text-decoration:none;cursor:pointer;overflow:hidden}
 .l-round .badge{position:absolute;top:2px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;line-height:18px;text-align:center}
@@ -237,9 +242,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:v
 .l-author .av{background:linear-gradient(135deg,#6366f1,#a855f7);border:2px solid #27272a}
 .l-author .ago,.l-react-label,.l-empty{color:#a1a1aa}
 .l-react{background:#18181b}
-.emo.on{background:rgba(192,38,211,.2);border-color:#c026d3}
+.emo.on{background:rgba(191,90,242,.2);border-color:#bf5af2}
 .l-bottom{padding:14px 34px 6px}
-.l-shutter{width:92px;height:92px;border:5px solid #c026d3;background:#000}
+.l-shutter{width:92px;height:92px;border:5px solid #bf5af2;background:#000}
 .l-shutter span{background:#fff}
 .l-shutter:hover span{background:#f4f4f5}
 .l-nav button{background:#27272a}
@@ -258,6 +263,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:v
 </style>
 </head>
 <body>
+<a href="portal.html" class="pc-back-portal" title="Quay về Cổng Không Gian"><i class="fa-solid fa-arrow-left"></i> Về Cổng</a>
 <div class="app-shell app-container">
   <aside class="app-sidebar sidebar" id="appSidebar">
     <div class="brand-logo-circle" title="Cổng Không Gian Làm Việc (Portal Hub)" onclick="window.location.href='portal.html'" style="cursor: pointer;">
@@ -321,10 +327,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:v
       <button type="button" class="l-icon" id="btnUpload" title="Tải ảnh từ máy" aria-label="Tải ảnh từ máy"><i class="fa-solid fa-arrow-up-from-bracket"></i></button>
     </footer>
     <nav class="tabbar">
-      <a href="report.html" title="Báo cáo"><i class="fa-solid fa-calendar-days"></i></a>
+      <a href="calendar.html" title="Lịch"><i class="fa-solid fa-calendar-days"></i></a>
       <a href="feed.html" class="on" title="Bảng tin"><i class="fa-solid fa-house"></i></a>
-      <a href="expense.html" title="Chi tiêu"><i class="fa-solid fa-wallet"></i></a>
-      <a href="map.html" title="Bản đồ"><i class="fa-solid fa-map"></i></a>
+      <a href="mobile_budget.html" title="Ngân sách"><i class="fa-solid fa-wallet"></i></a>
+      <a href="mobile_map.html" title="Bản đồ"><i class="fa-solid fa-map"></i></a>
     </nav>
   </div>
 
@@ -371,9 +377,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:v
       </div>
       <a class="stat-pill" href="report.html"><i class="fa-solid fa-chart-simple"></i> Thống kê</a>
       <nav class="tabbar">
-        <a href="report.html" title="Báo cáo"><i class="fa-solid fa-calendar-days"></i></a>
+        <a href="calendar.html" title="Lịch"><i class="fa-solid fa-calendar-days"></i></a>
         <a href="feed.html" class="on" title="Bảng tin"><i class="fa-solid fa-house"></i></a>
-        <a href="expense.html" title="Chi tiêu"><i class="fa-solid fa-wallet"></i></a>
+        <a href="mobile_budget.html" title="Ngân sách"><i class="fa-solid fa-wallet"></i></a>
         <a href="map.html" title="Bản đồ"><i class="fa-solid fa-map"></i></a>
       </nav>
     </section>

@@ -12,18 +12,20 @@ register_shutdown_function(function () {
     }
 });
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
+header('Content-Type: application/json; charset=utf-8');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     exit;
 }
 
 require_once __DIR__ . '/../../config/db.php';
 
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-if (!in_array($method, ['POST', 'GET'], true)) {
-    jsonResponse(['error' => 'Phương thức không được hỗ trợ.'], 405);
-}
+try {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if (!in_array($method, ['POST', 'GET'], true)) {
+        jsonResponse(['error' => 'Phương thức không được hỗ trợ.'], 405);
+    }
 
 $userId = requireAuth();
 $pdo    = getDbConnection();
@@ -103,7 +105,7 @@ $topCategoryPct    = $topCategory['percentage'] ?? 0.0;
 
 // Lấy danh sách giao dịch chi tiết gần đây (để AI phân tích chính xác từng khoản thu, chi)
 $txStmt = $pdo->prepare("
-    SELECT t.id, t.type, t.amount, t.transaction_date, c.name AS category_name, t.note, t.location_name
+    SELECT t.id, t.type, t.amount, t.transaction_date, c.name AS category_name, t.note
     FROM transactions t
     LEFT JOIN categories c ON c.id = t.category_id
     WHERE t.user_id = ?
@@ -125,7 +127,7 @@ foreach ($allTransactions as $t) {
         'date'      => $t['transaction_date'],
         'category'  => $t['category_name'] ?: ($t['type'] === 'income' ? 'Thu nhập khác' : 'Chi tiêu khác'),
         'note'      => trim((string)($t['note'] ?? '')),
-        'location'  => trim((string)($t['location_name'] ?? ''))
+        'location'  => ''
     ];
     if ($t['type'] === 'income') {
         $incomes[] = $item;
@@ -201,16 +203,23 @@ $systemPrompt = "Bạn là Trợ lý tài chính cá nhân thông minh của ứ
     . "2. Giọng điệu thân thiện, tự nhiên, xưng hô 'mình - bạn' hoặc gọi tên {$userName}.\n"
     . "3. Tuyệt đối không trả lời rập khuôn theo một công thức chung. Hãy trò chuyện như một người bạn đồng hành tài chính thông minh.";
 
-// 4. Gọi Google Gemini API qua cURL (tắt SSL verify cho môi trường dev Windows)
+// 4. Gọi Google Gemini API qua cURL (nếu không phải môi trường InfinityFree chặn outbound)
+$isFreeHosting = !empty($_SERVER['HTTP_HOST']) && (
+    strpos($_SERVER['HTTP_HOST'], 'gt.tc') !== false ||
+    strpos($_SERVER['HTTP_HOST'], 'epizy') !== false ||
+    strpos($_SERVER['HTTP_HOST'], 'infinityfree') !== false ||
+    strpos($_SERVER['HTTP_HOST'], 'rf.gd') !== false
+);
+
 $envFile = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.env';
 $envVars = file_exists($envFile) ? loadEnvFile($envFile) : [];
 $apiKey  = trim((string)($envVars['GEMINI_API_KEY'] ?? getenv('GEMINI_API_KEY') ?? ($_ENV['GEMINI_API_KEY'] ?? '')));
 
 $answer = null;
-$source = 'rule_based';
+$source = 'smart_engine';
 
-if (!empty($apiKey) && function_exists('curl_init')) {
-    $modelsToTry = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-flash-latest'];
+if (!$isFreeHosting && !empty($apiKey) && function_exists('curl_init')) {
+    $modelsToTry = ['gemini-1.5-flash'];
 
     $postData = [
         'systemInstruction' => [
@@ -227,9 +236,6 @@ if (!empty($apiKey) && function_exists('curl_init')) {
             ]
         ],
         'generationConfig' => [
-            'thinkingConfig'  => [
-                'thinkingBudget' => 0
-            ],
             'temperature'     => 0.6,
             'maxOutputTokens' => 650
         ]
@@ -245,7 +251,7 @@ if (!empty($apiKey) && function_exists('curl_init')) {
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
             CURLOPT_POSTFIELDS     => $jsonPayload,
-            CURLOPT_TIMEOUT        => 7,
+            CURLOPT_TIMEOUT        => 3,
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => false,
             CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4
@@ -293,27 +299,35 @@ if ($answer === null) {
     );
 }
 
-while (ob_get_level() > 0) { ob_end_clean(); }
-jsonResponse([
-    'success' => true,
-    'reply'   => $answer,
-    'data'    => [
-        'answer'  => $answer,
-        'source'  => $source,
-        'context' => [
-            'month'               => $month,
-            'year'                => $year,
-            'currency'            => $currency,
-            'total_income'        => $totalIncome,
-            'total_expense'       => $totalExpense,
-            'net_balance'         => $netBalance,
-            'saving_rate'         => $savingRate,
-            'top_category'        => $topCategoryName,
-            'top_category_amount' => $topCategoryAmount,
-            'top_category_pct'    => $topCategoryPct
+    while (ob_get_level() > 0) { ob_end_clean(); }
+    jsonResponse([
+        'success' => true,
+        'reply'   => $answer,
+        'data'    => [
+            'answer'  => $answer,
+            'source'  => $source,
+            'context' => [
+                'month'               => $month,
+                'year'                => $year,
+                'currency'            => $currency,
+                'total_income'        => $totalIncome,
+                'total_expense'       => $totalExpense,
+                'net_balance'         => $netBalance,
+                'saving_rate'         => $savingRate,
+                'top_category'        => $topCategoryName,
+                'top_category_amount' => $topCategoryAmount,
+                'top_category_pct'    => $topCategoryPct
+            ]
         ]
-    ]
-]);
+    ]);
+} catch (\Throwable $e) {
+    while (ob_get_level() > 0) { ob_end_clean(); }
+    jsonResponse([
+        'success' => false,
+        'reply'   => 'Xin lỗi bạn, trợ lý AI tạm thời gặp sự cố: ' . $e->getMessage(),
+        'error'   => $e->getMessage()
+    ], 200);
+}
 
 /**
  * Trình phân tích tài chính tự nhiên thông minh dựa trên dữ liệu thật của người dùng

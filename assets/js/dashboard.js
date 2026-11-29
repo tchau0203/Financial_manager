@@ -168,12 +168,16 @@ document.addEventListener('DOMContentLoaded', () => {
         // Badges
         const cmp = kpi.comparison || {};
         if (elIncomeBadge) {
-            const p = cmp.income_change_pct || 12;
-            elIncomeBadge.innerHTML = `<i class="fa-solid fa-arrow-trend-up"></i> ${Math.abs(p)}%`;
+            const p = (cmp.income_change_pct !== undefined && cmp.income_change_pct !== null) ? cmp.income_change_pct : 0;
+            const isPos = p >= 0;
+            elIncomeBadge.className = `kpi-badge ${isPos ? 'positive' : 'negative'}`;
+            elIncomeBadge.innerHTML = `<i class="fa-solid fa-arrow-trend-${isPos ? 'up' : 'down'}"></i> ${Math.abs(p)}%`;
         }
         if (elExpenseBadge) {
-            const p = cmp.expense_change_pct || 5;
-            elExpenseBadge.innerHTML = `<i class="fa-solid fa-arrow-trend-down"></i> ${Math.abs(p)}%`;
+            const p = (cmp.expense_change_pct !== undefined && cmp.expense_change_pct !== null) ? cmp.expense_change_pct : 0;
+            const isDown = p <= 0;
+            elExpenseBadge.className = `kpi-badge ${isDown ? 'positive' : 'negative'}`;
+            elExpenseBadge.innerHTML = `<i class="fa-solid fa-arrow-trend-${p >= 0 ? 'up' : 'down'}"></i> ${Math.abs(p)}%`;
         }
     }
 
@@ -341,13 +345,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let cats = categories || [];
         if (cats.length === 0) {
-            cats = [
-                { name: 'Mua sắm', amount: 5100000, percentage: 45, color: '#1e3a8a' },
-                { name: 'Hóa đơn & Nhà ở', amount: 1100000, percentage: 22, color: '#2563eb' },
-                { name: 'Di chuyển', amount: 650000, percentage: 14, color: '#60a5fa' },
-                { name: 'Ăn uống', amount: 480000, percentage: 11, color: '#64748b' },
-                { name: 'Giải trí', amount: 350000, percentage: 8, color: '#93c5fd' }
-            ];
+            if (legendGrid) {
+                legendGrid.innerHTML = `
+                    <div style="grid-column: 1 / -1; padding: 1.5rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+                        <i class="fa-solid fa-receipt" style="font-size: 1.8rem; margin-bottom: 0.5rem; display: block; opacity: 0.4;"></i>
+                        Chưa có chi tiêu theo danh mục
+                    </div>
+                `;
+            }
+            const ctx = canvas.getContext('2d');
+            donutChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Chưa có dữ liệu'],
+                    datasets: [{
+                        data: [1],
+                        backgroundColor: ['#e2e8f0'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+            return;
         }
 
         const labels = cats.map(c => c.name);
@@ -412,78 +438,16 @@ document.addEventListener('DOMContentLoaded', () => {
         let txs = transactions || [];
 
         // Nếu dữ liệu rỗng, hiển thị dữ liệu mẫu sắc nét chuẩn mẫu ảnh
-        if (txs.length === 0) {
+        if (!txs || txs.length === 0) {
             todayContainer.innerHTML = `
-                <div class="recent-tx-row">
-                    <div class="tx-left-block">
-                        <div class="tx-brand-icon"><i class="fa-solid fa-cart-shopping"></i></div>
-                        <div class="tx-name-date">
-                            <div class="tx-name">Siêu thị Co.opmart</div>
-                            <div class="tx-time">Hôm nay, 08:55</div>
-                        </div>
-                    </div>
-                    <div class="tx-category-pill">
-                        <span class="cat-dot" style="background: #1e3a8a;"></span>
-                        <span>Mua sắm</span>
-                    </div>
-                    <div class="tx-right-block">
-                        <div class="tx-value expense">-5.100.000 đ</div>
-                        <i class="fa-regular fa-file-lines tx-doc-icon"></i>
-                    </div>
-                </div>
-                <div class="recent-tx-row">
-                    <div class="tx-left-block">
-                        <div class="tx-brand-icon"><i class="fa-solid fa-utensils"></i></div>
-                        <div class="tx-name-date">
-                            <div class="tx-name">Nhà hàng & Ăn uống</div>
-                            <div class="tx-time">Hôm nay, 09:45</div>
-                        </div>
-                    </div>
-                    <div class="tx-category-pill">
-                        <span class="cat-dot" style="background: #2563eb;"></span>
-                        <span>Ăn uống</span>
-                    </div>
-                    <div class="tx-right-block">
-                        <div class="tx-value expense">-79.000 đ</div>
-                        <i class="fa-regular fa-image tx-doc-icon"></i>
-                    </div>
+                <div style="padding: 1.5rem 1rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+                    <i class="fa-regular fa-folder-open" style="font-size: 1.8rem; margin-bottom: 0.5rem; display: block; opacity: 0.4;"></i>
+                    Chưa có giao dịch nào hôm nay
                 </div>
             `;
-
             earlierContainer.innerHTML = `
-                <div class="recent-tx-row">
-                    <div class="tx-left-block">
-                        <div class="tx-brand-icon"><i class="fa-solid fa-money-bill-transfer"></i></div>
-                        <div class="tx-name-date">
-                            <div class="tx-name">Nhận tiền chuyển khoản</div>
-                            <div class="tx-time">từ đối tác • Hôm qua</div>
-                        </div>
-                    </div>
-                    <div class="tx-category-pill">
-                        <span class="cat-dot" style="background: #10b981;"></span>
-                        <span>Thu nhập</span>
-                    </div>
-                    <div class="tx-right-block">
-                        <div class="tx-value income">+1.290.000 đ</div>
-                        <i class="fa-regular fa-file-lines tx-doc-icon"></i>
-                    </div>
-                </div>
-                <div class="recent-tx-row">
-                    <div class="tx-left-block">
-                        <div class="tx-brand-icon"><i class="fa-solid fa-building"></i></div>
-                        <div class="tx-name-date">
-                            <div class="tx-name">Tiền thuê nhà & Dịch vụ</div>
-                            <div class="tx-time">Hôm qua, 15:55</div>
-                        </div>
-                    </div>
-                    <div class="tx-category-pill">
-                        <span class="cat-dot" style="background: #60a5fa;"></span>
-                        <span>Hóa đơn & Nhà ở</span>
-                    </div>
-                    <div class="tx-right-block">
-                        <div class="tx-value expense">-1.100.000 đ</div>
-                        <i class="fa-regular fa-file-lines tx-doc-icon"></i>
-                    </div>
+                <div style="padding: 1.5rem 1rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+                    Chưa có giao dịch nào trước đó
                 </div>
             `;
             return;
@@ -554,6 +518,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 `;
             }).join('');
+        } else {
+            container.innerHTML = `
+                <div style="padding: 1.5rem 1rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+                    <i class="fa-solid fa-chart-pie" style="font-size: 1.8rem; margin-bottom: 0.5rem; display: block; opacity: 0.4;"></i>
+                    Chưa có ngân sách nào được thiết lập
+                </div>
+            `;
         }
     }
 
@@ -672,97 +643,115 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // =========================================================
-    // 7. GEMINI AI ASSISTANT MODAL
+    // 7. GEMINI AI FINANCIAL ASSISTANT & QUICK EVALUATION
     // =========================================================
     const btnOpenAiModal = document.getElementById('btnOpenAiModal');
-    const modalAiAssistant = document.getElementById('modalAiAssistant');
-    const btnCloseAiModal = document.getElementById('btnCloseAiModal');
-    const btnRunQuickEvaluation = document.getElementById('btnRunQuickEvaluation');
-    const aiHealthSummary = document.getElementById('aiHealthSummary');
-    const aiChatForm = document.getElementById('aiChatForm');
-    const aiChatInput = document.getElementById('aiChatInput');
-    const aiChatBody = document.getElementById('aiChatBody');
+    const btnOpenAiChat = document.getElementById('btnOpenAiChat');
+    const aiAskBtn = document.getElementById('aiAskBtn');
+    const aiResultBox = document.getElementById('aiResult');
+    let aiEvaluationRun = 0;
 
-    if (btnOpenAiModal && modalAiAssistant) {
-        btnOpenAiModal.addEventListener('click', () => {
-            modalAiAssistant.classList.add('open');
-            if (aiChatInput) aiChatInput.focus();
-        });
+    function triggerOpenAi() {
+        if (window.CashManagerAI && typeof window.CashManagerAI.open === 'function') {
+            window.CashManagerAI.open();
+        } else {
+            const fab = document.getElementById('aiFab') || document.getElementById('aiFabTrigger');
+            if (fab) fab.click();
+        }
     }
 
-    if (btnCloseAiModal && modalAiAssistant) {
-        btnCloseAiModal.addEventListener('click', () => {
-            modalAiAssistant.classList.remove('open');
-        });
-    }
-
-    if (modalAiAssistant) {
-        modalAiAssistant.addEventListener('click', (e) => {
-            if (e.target === modalAiAssistant) modalAiAssistant.classList.remove('open');
-        });
-    }
-
-    if (btnRunQuickEvaluation && aiHealthSummary) {
-        btnRunQuickEvaluation.addEventListener('click', async () => {
-            aiHealthSummary.textContent = 'Gemini đang đánh giá dữ liệu...';
-            btnRunQuickEvaluation.disabled = true;
-            try {
-                const res = await fetch('../api/ai/advice.php');
-                const json = await res.json();
-                if (json.success && json.data) {
-                    const grade = (json.data.grade || 'A').toUpperCase();
-                    aiHealthSummary.textContent = `Điểm sức khỏe tài chính: ${grade} - ${json.data.comment || 'Tình hình chi tiêu đang rất tốt!'}`;
-                } else {
-                    aiHealthSummary.textContent = json.message || 'Chưa đủ dữ liệu để xếp loại.';
-                }
-            } catch (e) {
-                aiHealthSummary.textContent = 'Lỗi kết nối AI: ' + e.message;
-            } finally {
-                btnRunQuickEvaluation.disabled = false;
-            }
-        });
-    }
-
-    if (aiChatForm && aiChatInput && aiChatBody) {
-        aiChatForm.addEventListener('submit', async (e) => {
+    if (btnOpenAiModal) {
+        btnOpenAiModal.addEventListener('click', (e) => {
             e.preventDefault();
-            const text = aiChatInput.value.trim();
-            if (!text) return;
+            triggerOpenAi();
+        });
+    }
 
-            // User bubble
-            const uBubble = document.createElement('div');
-            uBubble.className = 'chat-bubble user';
-            uBubble.textContent = text;
-            aiChatBody.appendChild(uBubble);
+    if (btnOpenAiChat) {
+        btnOpenAiChat.addEventListener('click', (e) => {
+            e.preventDefault();
+            triggerOpenAi();
+        });
+    }
 
-            aiChatInput.value = '';
-            aiChatBody.scrollTop = aiChatBody.scrollHeight;
-
-            // Bot bubble placeholder
-            const bBubble = document.createElement('div');
-            bBubble.className = 'chat-bubble bot';
-            bBubble.textContent = 'Gemini đang trả lời...';
-            aiChatBody.appendChild(bBubble);
-            aiChatBody.scrollTop = aiChatBody.scrollHeight;
-
+    if (aiAskBtn && aiResultBox) {
+        aiAskBtn.addEventListener('click', async () => {
+            const currentRun = ++aiEvaluationRun;
+            aiAskBtn.disabled = true;
+            aiResultBox.innerHTML = `
+                <div style="padding: 1rem; color: #4338ca; background: #e0e7ff; border-radius: 12px; font-size: 0.9rem; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-spinner fa-spin"></i> Chuyên gia Gemini AI đang phân tích dữ liệu tài chính của bạn...
+                </div>
+            `;
             try {
-                const fd = new FormData();
-                fd.append('message', text);
-
-                const res = await fetch('../api/ai/chat.php', {
-                    method: 'POST',
-                    body: fd
-                });
-                const json = await res.json();
-                if (json.success && json.reply) {
-                    bBubble.textContent = json.reply;
-                } else {
-                    bBubble.textContent = json.message || 'Không thể tạo phản hồi.';
+                const res = await fetch('../api/ai/advice.php', { credentials: 'include' });
+                if (res.status === 401) {
+                    location.href = 'login.html';
+                    return;
                 }
+                const json = await res.json();
+                if (json.success === false) {
+                    throw new Error(json.message || json.error || 'Không thể lấy nhận xét từ AI');
+                }
+                if (currentRun !== aiEvaluationRun) return;
+
+                const d = json.data || json;
+                const rawGrade = String(d.grade || 'A').toUpperCase().trim();
+                const grade = 'ABCD'.includes(rawGrade.charAt(0)) ? rawGrade.charAt(0) : 'A';
+                const text = d.summary || d.advice || d.comment || 'Tình hình tài chính của bạn đang được quản lý rất tốt!';
+                const tips = d.actions || d.tips || [];
+
+                aiResultBox.innerHTML = '';
+                const wrap = document.createElement('div');
+                wrap.className = 'ai-review';
+
+                const badge = document.createElement('div');
+                badge.className = 'ai-grade ' + grade;
+                badge.textContent = grade;
+                wrap.appendChild(badge);
+
+                const body = document.createElement('div');
+                body.style.flex = '1';
+
+                const p = document.createElement('div');
+                p.className = 'ai-text typing';
+                body.appendChild(p);
+                wrap.appendChild(body);
+                aiResultBox.appendChild(wrap);
+
+                // Typing effect
+                let idx = 0;
+                function typeLetter() {
+                    if (currentRun !== aiEvaluationRun) return;
+                    idx += 2;
+                    p.textContent = text.slice(0, idx);
+                    if (idx < text.length) {
+                        setTimeout(typeLetter, 18);
+                    } else {
+                        p.classList.remove('typing');
+                        if (tips && tips.length > 0) {
+                            const ul = document.createElement('ul');
+                            ul.className = 'ai-tips';
+                            tips.forEach(t => {
+                                const li = document.createElement('li');
+                                li.textContent = t;
+                                ul.appendChild(li);
+                            });
+                            body.appendChild(ul);
+                        }
+                    }
+                }
+                typeLetter();
+
             } catch (err) {
-                bBubble.textContent = 'Lỗi: ' + err.message;
+                aiResultBox.innerHTML = `
+                    <div style="padding: 0.85rem; color: #ef4444; background: #fef2f2; border: 1px solid #fee2e2; border-radius: 12px; font-size: 0.88rem;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Lỗi: ${escapeHtml(err.message || 'Không thể kết nối chuyên gia AI')}
+                    </div>
+                `;
+            } finally {
+                aiAskBtn.disabled = false;
             }
-            aiChatBody.scrollTop = aiChatBody.scrollHeight;
         });
     }
 

@@ -89,13 +89,25 @@ if (!move_uploaded_file($file['tmp_name'], $target)) {
 $imagePath = 'uploads/posts/' . $fileName;
 
 // ---- 3. Lưu DB (giao dịch + bài đăng cùng 1 transaction) ----
+// Đảm bảo bảng transactions có đủ 3 cột vị trí để ghim lên Bản đồ 2 chiều
+try { $pdo->exec("ALTER TABLE transactions ADD COLUMN latitude DECIMAL(10,7) DEFAULT NULL"); } catch (Throwable $e) {}
+try { $pdo->exec("ALTER TABLE transactions ADD COLUMN longitude DECIMAL(10,7) DEFAULT NULL"); } catch (Throwable $e) {}
+try { $pdo->exec("ALTER TABLE transactions ADD COLUMN location_name VARCHAR(255) DEFAULT NULL"); } catch (Throwable $e) {}
 try {
     $pdo->beginTransaction();
 
     $txId = null;
     if ($saveTx) {
-        $ins = $pdo->prepare('INSERT INTO transactions (user_id, category_id, type, amount, transaction_date, payment_method, note, latitude, longitude, location_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $ins->execute([$userId, $categoryId, $type, $amount, $txDate, 'Tiền mặt', $caption !== '' ? $caption : 'Đăng từ Bảng tin', $loc['lat'], $loc['lng'], $loc['name']]);
+        $noteVal = $caption !== '' ? $caption : 'Đăng từ Bảng tin';
+        try {
+            $ins = $pdo->prepare('INSERT INTO transactions (user_id, category_id, type, amount, transaction_date, payment_method, note, latitude, longitude, location_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $ins->execute([$userId, $categoryId, $type, $amount, $txDate, 'Tiền mặt', $noteVal, $loc['lat'], $loc['lng'], $loc['name']]);
+        } catch (Throwable $locErr) {
+            // Fallback cho DB chưa có cột latitude/longitude/location_name
+            $noteWithLoc = !empty($loc['name']) ? ($noteVal . ' (📍 ' . $loc['name'] . ')') : $noteVal;
+            $ins = $pdo->prepare('INSERT INTO transactions (user_id, category_id, type, amount, transaction_date, payment_method, note) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $ins->execute([$userId, $categoryId, $type, $amount, $txDate, 'Tiền mặt', $noteWithLoc]);
+        }
         $txId = (int)$pdo->lastInsertId();
     }
 

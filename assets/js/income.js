@@ -382,6 +382,51 @@ function closeModal() {
     $('modalTx').classList.remove('show');
 }
 
+function prependOptimisticIncomeRow(payload, tempId) {
+    const tbody = $('income-tbody');
+    if (!tbody) return;
+    const cat = categoriesCache.find(c => Number(c.id) === Number(payload.category_id));
+    const optimisticItem = {
+        id: null,
+        type: TX_TYPE,
+        category_id: payload.category_id,
+        category_name: cat ? cat.name : 'Thu nhập',
+        icon: cat ? cat.icon : 'fa-tag',
+        color: cat ? cat.color : '#10b981',
+        amount: payload.amount,
+        transaction_date: payload.transaction_date,
+        payment_method: payload.payment_method,
+        note: payload.note
+    };
+    const tr = buildRow(optimisticItem);
+    tr.dataset.offlineTempId = String(tempId);
+    const badge = document.createElement('span');
+    badge.className = 'offline-sync-badge';
+    badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;';
+    badge.textContent = '⏳ Đang đồng bộ';
+    const noteCell = tr.children[2];
+    if (noteCell) noteCell.appendChild(badge);
+    if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+    tbody.prepend(tr);
+}
+
+window.addEventListener('offline-tx-synced', (ev) => {
+    const detail = ev.detail || {};
+    const tid = detail.offline_temp_id || detail.tempId;
+    if (tid) {
+        const row = document.querySelector(`tr[data-offline-temp-id="${tid}"]`);
+        if (row) {
+            const badge = row.querySelector('.offline-sync-badge');
+            if (badge) {
+                badge.style.background = '#d1fae5';
+                badge.style.color = '#065f46';
+                badge.textContent = '✓';
+            }
+        }
+    }
+    setTimeout(() => refreshAll(currentPage), 500);
+});
+
 async function saveIncome(e) {
     e.preventDefault();
     const id = $('tx_id').value;
@@ -406,6 +451,17 @@ async function saveIncome(e) {
     const btn = $('btnSaveTx');
     btn.disabled = true;
     try {
+        if (!id && typeof window.saveTransaction === 'function') {
+            const res = await window.saveTransaction(payload);
+            closeModal();
+            if (res && res.synced) {
+                await refreshAll(1);
+            } else if (res) {
+                prependOptimisticIncomeRow(payload, res.tempId);
+            }
+            return;
+        }
+
         const res = await apiFetch(id ? '/transaction/edit.php' : '/transaction/add.php', {
             method: 'POST',
             body: JSON.stringify(payload)

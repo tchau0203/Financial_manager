@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cashmanager-static-v23'; // tăng phiên bản để xóa cache cũ và nhận file mới
+const CACHE_NAME = 'cashmanager-static-v20261128-sync'; // Tăng phiên bản ép trình duyệt xóa sạch cache cũ và nhận giao diện mới 100%
 const APP_BASE = new URL('./', self.location.href);
 
 const STATIC_FILES = [

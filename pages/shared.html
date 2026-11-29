@@ -119,15 +119,15 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
   </header>
   <div class="content-body" style="padding: 1.5rem 2.25rem 2.5rem 2.25rem; max-width: 1400px; width: 100%;">
     <div class="card">
-      <div class="tools">
-        <div class="seg" id="seg">
-          <button class="on" data-mode="personal">Ví cá nhân</button>
-          <button data-mode="shared">Không gian quỹ chung</button>
+      <div class="tools" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+        <div class="field" id="spaceBox" style="margin-bottom: 0; min-width: 220px;">
+          <label for="space" style="font-weight: 700; color: #1e293b;"><i class="fa-solid fa-users-viewfinder"></i> Quỹ chung:</label>
+          <select id="space"></select>
         </div>
-        <div class="field hide" id="spaceBox"><label for="space">Chọn quỹ</label><select id="space"></select></div>
-        <button class="btn ghost hide" id="newSpace"><i class="fa-solid fa-plus"></i> Tạo quỹ mới</button>
+        <button class="btn" id="newSpace"><i class="fa-solid fa-plus"></i> Tạo quỹ mới</button>
+        <button class="btn ghost" id="joinSpaceBtn"><i class="fa-solid fa-right-to-bracket"></i> Tham gia bằng mã</button>
         <button class="btn ghost hide" id="inviteBtn"><i class="fa-solid fa-user-plus"></i> Mời thành viên</button>
-        <button class="btn hide" id="addTx"><i class="fa-solid fa-plus"></i> Thêm giao dịch</button>
+        <button class="btn hide" id="addTx"><i class="fa-solid fa-receipt"></i> Thêm giao dịch</button>
       </div>
     </div>
 
@@ -148,7 +148,7 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
         <div class="members" id="members"></div>
       </div>
       <div class="card">
-        <h3 id="tblTitle">Giao dịch gần đây</h3>
+        <h3 id="tblTitle">Chi tiêu của quỹ</h3>
         <table>
           <thead><tr><th>Người chi</th><th>Ngày</th><th>Danh mục</th><th>Ghi chú</th><th style="text-align:right">Số tiền</th></tr></thead>
           <tbody id="tbody"></tbody>
@@ -169,7 +169,10 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
         <p class="muted" style="margin-top:10px">Số dương: được nhận lại tiền · Số âm: cần trả thêm</p>
       </div>
       <div>
-        <h3 style="margin-bottom:14px">Các khoản cần thanh toán</h3>
+        <div class="row" style="margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+          <h3 style="margin:0">Các khoản cần thanh toán</h3>
+          <button type="button" class="btn" id="btnCreateDebt" style="padding:8px 14px; font-size:13px;"><i class="fa-solid fa-file-invoice-dollar"></i> + Tạo công nợ</button>
+        </div>
         <div class="grid gcards" id="debts"></div>
       </div>
     </div>
@@ -179,9 +182,9 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
 
 <!-- Tạo quỹ -->
 <div class="modal" id="spaceModal"><div class="box">
-  <h3>Tạo quỹ chung</h3>
+  <h3>Tạo quỹ chung mới</h3>
   <form id="spaceForm">
-    <div class="field"><label for="spaceName">Tên quỹ</label><input id="spaceName" maxlength="100" placeholder="Ví dụ: Quỹ gia đình, Chi tiêu phòng 402" required></div>
+    <div class="field"><label for="spaceName">Tên quỹ</label><input id="spaceName" maxlength="100" placeholder="Ví dụ: Quỹ gia đình, Chi tiêu phòng 402, Du lịch hè..." required></div>
     <div class="row act"><button type="button" class="btn ghost" data-close>Hủy</button><button type="submit" class="btn">Tạo quỹ</button></div>
   </form>
 </div></div>
@@ -189,23 +192,102 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
 <!-- Mời thành viên -->
 <div class="modal" id="inviteModal"><div class="box">
   <h3>Mời thành viên vào quỹ</h3>
+  <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 14px; margin-bottom: 16px; text-align: center;">
+    <small style="color: #64748b; display: block; margin-bottom: 6px; font-weight: 700; text-transform: uppercase;">MÃ MỜI THAM GIA QUỸ</small>
+    <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+      <span id="displayInviteCode" style="font-family: monospace; font-size: 1.5rem; font-weight: 800; letter-spacing: 2px; color: #2563eb;">---</span>
+      <button type="button" class="btn ghost" id="copyInviteCodeBtn" style="padding: 6px 12px; font-size: 12px;"><i class="fa-solid fa-copy"></i> Sao chép</button>
+    </div>
+    <p style="font-size: 0.8rem; color: #64748b; margin-top: 6px;">Gửi mã này cho bạn bè để họ tự tham gia quỹ ngay lập tức.</p>
+  </div>
   <form id="inviteForm">
-    <div class="field"><label for="inviteEmail">Email người được mời</label><input type="email" id="inviteEmail" placeholder="ten@email.com" required></div>
-    <div class="row act"><button type="button" class="btn ghost" data-close>Hủy</button><button type="submit" class="btn">Gửi lời mời</button></div>
+    <div class="field"><label for="inviteEmail">Hoặc mời qua Email / Tên đăng nhập (Username)</label><input type="text" id="inviteEmail" placeholder="Nhập email hoặc username bạn bè..." required></div>
+    <div class="row act"><button type="button" class="btn ghost" data-close>Đóng</button><button type="submit" class="btn">Gửi lời mời</button></div>
+  </form>
+</div></div>
+
+<!-- Tham gia quỹ bằng mã mời -->
+<div class="modal" id="joinSpaceModal"><div class="box">
+  <h3>Tham gia quỹ bằng mã mời</h3>
+  <form id="joinSpaceForm">
+    <div class="field">
+      <label for="joinInviteCode">Nhập mã mời của quỹ</label>
+      <input type="text" id="joinInviteCode" placeholder="Ví dụ: A1B2C3D4" style="text-transform: uppercase; font-family: monospace; font-size: 1.25rem; text-align: center; letter-spacing: 3px; font-weight: 700;" required>
+    </div>
+    <div class="row act">
+      <button type="button" class="btn ghost" data-close>Hủy</button>
+      <button type="submit" class="btn"><i class="fa-solid fa-right-to-bracket"></i> Tham gia ngay</button>
+    </div>
   </form>
 </div></div>
 
 <!-- Thêm giao dịch vào quỹ -->
-<div class="modal" id="txModal"><div class="box">
-  <h3>Thêm giao dịch vào quỹ</h3>
+<div class="modal" id="txModal"><div class="box" style="max-height:90vh; overflow-y:auto;">
+  <h3>Thêm chi tiêu / giao dịch nhóm</h3>
   <form id="txForm">
     <div class="field"><label for="txType">Loại</label>
-      <select id="txType"><option value="expense">Chi tiêu</option><option value="income">Thu nhập</option></select></div>
-    <div class="field"><label for="txCat">Danh mục</label><select id="txCat"></select></div>
-    <div class="field"><label for="txAmount">Số tiền (đ)</label><input type="number" id="txAmount" min="1000" step="1000" required></div>
+      <select id="txType"><option value="expense">Chi tiêu nhóm</option><option value="income">Thu nhập / Đóng quỹ</option></select></div>
+    <div class="field">
+      <label for="txPayer">Người trả tiền</label>
+      <select id="txPayer"></select>
+    </div>
+    <div class="field">
+      <label for="txCat">Danh mục</label>
+      <select id="txCat"></select>
+    </div>
+    <div class="field" id="txCustomCatBox" style="display: none;">
+      <label for="txCustomCat">Tên danh mục mới</label>
+      <input type="text" id="txCustomCat" placeholder="Nhập tên danh mục (ví dụ: Đi chợ, Tiền phòng...)">
+    </div>
+    <div class="field"><label for="txAmount">Tổng số tiền (đ)</label><input type="number" id="txAmount" min="1000" step="1000" placeholder="0" required></div>
+
+    <!-- Chia tiền chi tiêu nhóm -->
+    <div id="txSplitSection">
+      <div class="field">
+        <label for="txSplitMode">Cách chia tiền</label>
+        <select id="txSplitMode">
+          <option value="equal">Chia đều cho tất cả thành viên</option>
+          <option value="custom">Chia tùy chỉnh (nhập từng người)</option>
+        </select>
+      </div>
+      <div id="txSplitEqualHint" style="font-size:12.5px; color:var(--muted); margin:-6px 0 12px; padding:8px 10px; border-radius:8px; background:rgba(37,99,235,0.08);"></div>
+      <div id="txSplitCustomBox" style="display:none; margin-bottom:12px; padding:10px 12px; border:1px solid var(--line, #cbd5e1); border-radius:10px;">
+        <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--muted);">Nhập số tiền mỗi người chịu (đ):</div>
+        <div id="txSplitInputs" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <div id="txSplitCheck" style="margin-top:8px; font-size:12.5px; font-weight:600;"></div>
+      </div>
+    </div>
+
     <div class="field"><label for="txDate">Ngày</label><input type="date" id="txDate" required></div>
-    <div class="field"><label for="txNote">Ghi chú</label><input id="txNote" maxlength="200"></div>
-    <div class="row act"><button type="button" class="btn ghost" data-close>Hủy</button><button type="submit" class="btn">Lưu giao dịch</button></div>
+    <div class="field"><label for="txNote">Tên khoản chi / Ghi chú</label><input id="txNote" maxlength="200" placeholder="Ví dụ: Thuê villa homestay 2 đêm..."></div>
+    <div class="row act"><button type="button" class="btn ghost" data-close>Hủy</button><button type="submit" class="btn">Lưu chi tiêu nhóm</button></div>
+  </form>
+</div></div>
+
+<!-- Tạo công nợ thủ công -->
+<div class="modal" id="debtModal"><div class="box">
+  <h3>Tạo công nợ mới</h3>
+  <form id="debtForm">
+    <div class="field">
+      <label for="debtFrom">Người cần trả tiền (người nợ)</label>
+      <select id="debtFrom" required></select>
+    </div>
+    <div class="field">
+      <label for="debtTo">Người nhận tiền</label>
+      <select id="debtTo" required></select>
+    </div>
+    <div class="field">
+      <label for="debtAmount">Số tiền cần trả (đ)</label>
+      <input type="number" id="debtAmount" min="1000" step="1000" placeholder="Ví dụ: 500000" required>
+    </div>
+    <div class="field">
+      <label for="debtNote">Nội dung công nợ</label>
+      <input type="text" id="debtNote" maxlength="150" placeholder="Ví dụ: Tiền ăn tối, tiền phòng...">
+    </div>
+    <div class="row act">
+      <button type="button" class="btn ghost" data-close>Hủy</button>
+      <button type="submit" class="btn"><i class="fa-solid fa-check"></i> Tạo công nợ</button>
+    </div>
   </form>
 </div></div>
 
@@ -222,8 +304,20 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  let mode = 'personal', pane = 'spend', me = {}, spaces = [], cats = [], members = [], txs = [];
+  let pane = 'spend', me = {}, spaces = [], cats = [], members = [], txs = [];
   let debts = [], balances = [], sInfo = {}, accNo = '', timer;
+
+  const DEFAULT_CATS = [
+    { id: 1, name: 'Ăn uống', type: 'expense' },
+    { id: 2, name: 'Mua sắm & Đi chợ', type: 'expense' },
+    { id: 3, name: 'Tiền phòng & Thuê nhà', type: 'expense' },
+    { id: 4, name: 'Điện, Nước & Internet', type: 'expense' },
+    { id: 5, name: 'Di chuyển & Xăng xe', type: 'expense' },
+    { id: 6, name: 'Du lịch & Giải trí', type: 'expense' },
+    { id: 7, name: 'Khác', type: 'expense' },
+    { id: 8, name: 'Đóng quỹ nhóm', type: 'income' },
+    { id: 9, name: 'Thu nhập khác', type: 'income' }
+  ];
 
   // ===== Hàm dùng chung =====
   const api = async (url, opts = {}) => {
@@ -252,17 +346,19 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
     try {
       const d = await api('../api/auth/me.php');
       u = d.user || d;
-      $('userName').textContent = u.full_name || u.name || u.username || '';
+      if ($('userName')) $('userName').textContent = u.full_name || u.name || u.username || '';
       if (window.HeaderNav) window.HeaderNav.updateUser(u);
     } catch (e) {}
-    $('logoutBtn').onclick = async () => {
-      try { await api('../api/auth/logout.php', { method: 'POST' }); } catch (e) {}
-      location.href = 'login.html';
-    };
+    if ($('logoutBtn')) {
+      $('logoutBtn').onclick = async () => {
+        try { await api('../api/auth/logout.php', { method: 'POST' }); } catch (e) {}
+        location.href = 'login.html';
+      };
+    }
     return u;
   }
 
-  // ===== Avatar chữ cái đầu (có ảnh thì hiện ảnh) =====
+  // ===== Avatar chữ cái đầu =====
   const PALETTE = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#8b5cf6', '#ec4899', '#0ea5e9'];
   const ini = n => { const w = String(n || '?').trim().split(/\s+/); return ((w[0][0] || '?') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
   const avatar = (name, url) => {
@@ -283,15 +379,14 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
 
   // ===== Hiển thị =====
   function updateActions() {
-    const shared = mode === 'shared', s = cur();
-    $('spaceBox').classList.toggle('hide', !shared || !spaces.length);
-    $('newSpace').classList.toggle('hide', !shared);
-    $('inviteBtn').classList.toggle('hide', !shared || !s || !!(s.role && s.role !== 'owner'));
-    $('addTx').classList.toggle('hide', !shared || !s);
-    $('spTabs').classList.toggle('hide', !shared || !s);
-    $('membersCard').classList.toggle('hide', !shared || !members.length);
-    $('tblTitle').textContent = shared ? (s ? `Chi tiêu của "${s.name}"` : 'Chi tiêu của quỹ') : 'Giao dịch cá nhân gần đây';
-    if ((!shared || !s) && pane === 'settle') setPane('spend');
+    const s = cur();
+    $('spaceBox').classList.toggle('hide', !spaces.length);
+    $('inviteBtn').classList.toggle('hide', !s || !!(s.role && s.role !== 'owner'));
+    $('addTx').classList.toggle('hide', !s);
+    $('spTabs').classList.toggle('hide', !s);
+    $('membersCard').classList.toggle('hide', !members.length);
+    $('tblTitle').textContent = s ? `Chi tiêu của "${s.name}"` : 'Chi tiêu của quỹ';
+    if (!s && pane === 'settle') setPane('spend');
   }
 
   function render() {
@@ -301,9 +396,9 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
     $('sOut').textContent = money(exp);
     $('sNet').textContent = money(inc - exp);
 
-    const empty = mode === 'shared' && !spaces.length
-      ? 'Bạn chưa tham gia quỹ chung nào. Chọn "Tạo quỹ mới" để bắt đầu.'
-      : 'Chưa có giao dịch nào.';
+    const empty = !spaces.length
+      ? 'Bạn chưa tham gia quỹ chung nào. Hãy chọn "Tạo quỹ mới" hoặc "Tham gia bằng mã" để bắt đầu.'
+      : 'Quỹ này chưa có giao dịch nào. Hãy thêm chi tiêu đầu tiên!';
     $('tbody').innerHTML = txs.length ? txs.map(t => {
       const isIn = t.type === 'income';
       return `<tr>
@@ -323,22 +418,16 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
   // ===== Tải dữ liệu =====
   async function loadTx() {
     try {
-      if (mode === 'personal') {
-        const [i, e] = await Promise.all(['income', 'expense'].map(type =>
-          api(`../api/transaction/list.php?type=${type}`).then(d => list(d).map(x => ({ type, ...x })))));
-        txs = [...i, ...e];
-        members = [];
-      } else if (cur()) {
+      if (cur()) {
         const d = await api(`../api/shared/transactions.php?space_id=${$('space').value}`);
         txs = d.transactions || d.items || list(d);
         members = d.members || cur().members || [];
       } else { txs = []; members = []; }
       const day = t => String(t.date ?? t.transaction_date ?? '');
       txs.sort((a, b) => day(b).localeCompare(day(a)));
-      if (mode === 'personal') txs = txs.slice(0, 50);
     } catch (e) { txs = []; members = []; toast(e.message, true); }
     render();
-    if (mode === 'shared' && pane === 'settle') loadSettle();
+    if (pane === 'settle') loadSettle();
   }
 
   async function loadSpaces(selectId) {
@@ -350,14 +439,7 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
     loadTx();
   }
 
-  function setMode(m) {
-    mode = m;
-    document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
-    if (m === 'personal') setPane('spend');
-    m === 'shared' ? loadSpaces() : loadTx();
-  }
-
-  // ===== [HUY T3] Tab Chi tiêu / Quyết toán =====
+  // ===== Tab Chi tiêu / Quyết toán =====
   function setPane(p) {
     pane = p;
     document.querySelectorAll('#spTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === p));
@@ -367,11 +449,11 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
   }
   document.querySelectorAll('#spTabs button').forEach(b => b.onclick = () => setPane(b.dataset.tab));
 
-  // ===== [HUY T3] Quyết toán quỹ: thẻ nợ =====
+  // ===== Quyết toán quỹ: thẻ nợ =====
   const myId = () => me.id ?? me.user_id;
   const myName = () => me.full_name || me.name || '';
   const isMe = (id, name) => (id != null && id == myId()) || (!!name && name === myName());
-  const isPaid = t => t.status === 'paid' || +t.is_paid === 1 || t.paid === true;
+  const isPaid = t => t.status === 'settled' || t.status === 'paid' || +t.is_paid === 1 || t.paid === true;
   const payer = t => t.from_name ?? t.from_user_name ?? t.debtor_name ?? '';
   const payee = t => t.to_name ?? t.to_user_name ?? t.creditor_name ?? '';
 
@@ -380,7 +462,15 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
     try {
       const d = await api(`../api/shared/settlement.php?space_id=${$('space').value}`);
       sInfo = Array.isArray(d) ? {} : d;
-      debts = Array.isArray(d) ? d : (d.debts || d.transfers || d.settlements || []);
+      if (Array.isArray(d)) {
+        debts = d;
+      } else if (Array.isArray(d.debts)) {
+        debts = d.debts;
+      } else if (Array.isArray(d.pending) || Array.isArray(d.settled)) {
+        debts = [...(d.pending || []), ...(d.settled || [])];
+      } else {
+        debts = d.transfers || d.settlements || [];
+      }
       balances = Array.isArray(d) ? [] : (d.balances || d.members || []);
     } catch (e) { debts = []; balances = []; sInfo = {}; toast(e.message, true); }
     renderSettle();
@@ -388,8 +478,9 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
 
   function renderSettle() {
     const spent = txs.filter(t => t.type === 'expense').reduce((a, t) => a + (+t.amount || 0), 0);
-    const total = +(sInfo.total ?? sInfo.total_spent ?? spent);
-    const per = +(sInfo.per_person ?? sInfo.average ?? (members.length ? total / members.length : 0));
+    const total = +(sInfo.total_group_expense ?? sInfo.total ?? sInfo.total_spent ?? spent);
+    const memCount = +(sInfo.member_count || balances.length || members.length || 0);
+    const per = +(sInfo.per_person_share ?? sInfo.per_person ?? sInfo.average ?? (memCount ? total / memCount : 0));
     $('stTotal').textContent = money(total);
     $('stPer').textContent = money(per);
     $('stPending').textContent = debts.filter(t => !isPaid(t)).length;
@@ -402,13 +493,16 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
 
     $('debts').innerHTML = debts.length ? debts.map((t, i) => {
       const paid = isPaid(t), mine = isMe(t.from_user_id, payer(t)), toMe = isMe(t.to_user_id, payee(t));
-      const buttons = !paid && (mine || toMe) ? `<div class="row act">
-          ${mine ? `<button class="btn" data-pay="${i}"><i class="fa-solid fa-qrcode"></i> Thanh toán ngay</button>` : ''}
-          <button class="btn ghost" data-done="${i}">Xác nhận đã trả</button></div>` : '';
+      const noteHtml = t.display_note && t.display_note !== 'Quyet toan quy chung'
+        ? `<p class="muted" style="font-size:12.5px; margin-top:-4px;"><i class="fa-regular fa-note-sticky"></i> ${esc(t.display_note)}</p>` : '';
+      const buttons = !paid ? `<div class="row act" style="flex-wrap:wrap; gap:8px;">
+          <button class="btn" data-pay="${i}"><i class="fa-solid fa-qrcode"></i> Thanh toán bằng VietQR</button>
+          ${(mine || toMe) ? `<button class="btn ghost" data-done="${i}">Xác nhận đã trả</button>` : ''}</div>` : '';
       return `<div class="card debt${paid ? ' done' : ''}">
         <div class="row"><div class="who">${avatar(payer(t))}<i class="fa-solid fa-arrow-right muted"></i>${avatar(payee(t))}</div>
           <span class="tag ${paid ? 'ok' : 'warn'}">${paid ? 'Đã trả' : 'Chưa trả'}</span></div>
         <p class="debt-text"><b>${esc(payer(t))}</b> cần chuyển <b class="red">${money(t.amount)}</b> cho <b>${esc(payee(t))}</b></p>
+        ${noteHtml}
         ${buttons}</div>`;
     }).join('') : '<div class="card empty" style="grid-column:1/-1">Quỹ đang cân bằng, chưa có khoản nợ nào cần thanh toán.</div>';
   }
@@ -421,7 +515,7 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
       const t = debts[b.dataset.done];
       try {
         await post('../api/shared/settlement.php', {
-          action: 'confirm', space_id: +$('space').value, id: t.id ?? t.settlement_id,
+          action: 'confirm', space_id: +$('space').value, settlement_id: t.id ?? t.settlement_id, id: t.id ?? t.settlement_id,
           from_user_id: t.from_user_id, to_user_id: t.to_user_id, amount: t.amount
         });
         toast('Đã xác nhận thanh toán nợ');
@@ -430,7 +524,42 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
     }
   };
 
-  // ===== [HUY T3] Popup VietQR =====
+  // Tạo công nợ thủ công
+  $('btnCreateDebt').onclick = () => {
+    const memList = members.length ? members : balances.map(b => ({ id: b.user_id, full_name: b.user_name }));
+    if (memList.length < 2) return toast('Quỹ cần có ít nhất 2 thành viên để tạo công nợ', true);
+    const opts = memList.map(m => `<option value="${m.user_id ?? m.id}">${esc(nameOf(m) || m.username || 'Thành viên')}</option>`).join('');
+    $('debtFrom').innerHTML = opts;
+    $('debtTo').innerHTML = opts;
+    if (memList.length >= 2) {
+      $('debtFrom').value = memList[0].user_id ?? memList[0].id;
+      $('debtTo').value = memList[1].user_id ?? memList[1].id;
+    }
+    $('debtAmount').value = '';
+    $('debtNote').value = '';
+    open('debtModal');
+    $('debtAmount').focus();
+  };
+
+  $('debtForm').onsubmit = async e => {
+    e.preventDefault();
+    const fromId = +$('debtFrom').value;
+    const toId = +$('debtTo').value;
+    const amount = +$('debtAmount').value;
+    const note = $('debtNote').value.trim();
+    if (fromId === toId) return toast('Người trả và người nhận phải khác nhau', true);
+    if (!amount || amount <= 0) return toast('Nhập số tiền lớn hơn 0', true);
+    try {
+      await post('../api/shared/settlement.php', {
+        action: 'create', space_id: +$('space').value, from_user_id: fromId, to_user_id: toId, amount, note
+      });
+      $('debtModal').classList.remove('show');
+      toast('Đã tạo công nợ thành công! Bạn có thể thanh toán ngay bằng VietQR.');
+      loadSettle();
+    } catch (err) { toast(err.message, true); }
+  };
+
+  // ===== Popup VietQR =====
   const kv = (k, v) => `<div class="kv"><span class="muted">${esc(k)}</span><b>${esc(v)}</b></div>`;
   $('qrImg').onerror = () => { $('qrImg').classList.add('hide'); $('qrErr').classList.remove('hide'); };
 
@@ -438,11 +567,11 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
     const amount = Math.round(+t.amount || 0);
     const note = noAccent(`Quyet toan quy ${cur() ? cur().name : ''}`).slice(0, 50);
     try {
-      const d = await api(`../api/shared/qr.php?space_id=${$('space').value}&to_user_id=${t.to_user_id}&amount=${amount}&note=${encodeURIComponent(note)}`);
-      const bank = d.bank_code ?? t.to_bank_code ?? '', acc = d.bank_account ?? t.to_bank_account ?? '';
-      const name = d.account_name ?? d.name ?? payee(t);
+      const d = await api(`../api/shared/qr.php?space_id=${$('space').value}&to_user_id=${t.to_user_id}&amount=${amount}&content=${encodeURIComponent(note)}`);
+      const bank = d.bank_code ?? t.to_bank_code ?? '', acc = d.account_number ?? d.bank_account ?? t.to_bank_account ?? '';
+      const name = d.account_name ?? t.to_bank_account_name ?? d.name ?? payee(t);
       let url = typeof d === 'string' ? d : (d.qr_url ?? d.url ?? d.qr ?? '');
-      if (!url && bank && acc) {   // Tự ghép link VietQR nếu API chỉ trả thông tin ngân hàng
+      if (!url && bank && acc) {
         url = `https://img.vietqr.io/image/${bank}-${acc}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(note)}&accountName=${encodeURIComponent(noAccent(name).toUpperCase())}`;
       }
       if (!url) throw new Error('Người nhận chưa cập nhật tài khoản ngân hàng');
@@ -474,58 +603,211 @@ td{padding:12px 14px;border-bottom:1px solid var(--line)}
     try {
       const d = await post('../api/shared/create.php', { name: $('spaceName').value.trim() });
       $('spaceModal').classList.remove('show');
-      toast('Đã tạo quỹ chung');
+      toast('Đã tạo quỹ chung mới');
       loadSpaces(d.id ?? d.space_id);
     } catch (err) { toast(err.message, true); }
   };
 
-  // Mời thành viên
-  $('inviteBtn').onclick = () => { $('inviteForm').reset(); open('inviteModal'); $('inviteEmail').focus(); };
+  // Tham gia quỹ bằng mã mời
+  $('joinSpaceBtn').onclick = () => { $('joinSpaceForm').reset(); open('joinSpaceModal'); $('joinInviteCode').focus(); };
+  $('joinSpaceForm').onsubmit = async e => {
+    e.preventDefault();
+    const code = $('joinInviteCode').value.trim();
+    if (!code) return toast('Vui lòng nhập mã mời', true);
+    try {
+      const d = await post('../api/shared/invite.php', { invite_code: code });
+      $('joinSpaceModal').classList.remove('show');
+      toast(d.message || 'Đã tham gia quỹ thành công!');
+      loadSpaces(d.space_id);
+    } catch (err) { toast(err.message, true); }
+  };
+
+  // Mời thành viên & Sao chép mã mời
+  $('inviteBtn').onclick = () => {
+    $('inviteForm').reset();
+    const s = cur();
+    const code = (s && s.invite_code) ? s.invite_code : '---';
+    $('displayInviteCode').textContent = code;
+    open('inviteModal');
+    $('inviteEmail').focus();
+  };
+
+  $('copyInviteCodeBtn').onclick = async () => {
+    const s = cur();
+    const code = (s && s.invite_code) ? s.invite_code : $('displayInviteCode').textContent;
+    if (!code || code === '---') return toast('Chưa có mã mời cho quỹ này', true);
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('Đã sao chép mã mời: ' + code);
+    } catch (e) {
+      toast('Mã mời: ' + code);
+    }
+  };
+
   $('inviteForm').onsubmit = async e => {
     e.preventDefault();
+    const identifier = $('inviteEmail').value.trim();
+    if (!identifier) return toast('Vui lòng nhập email hoặc username', true);
     try {
-      const d = await post('../api/shared/invite.php', { space_id: +$('space').value, email: $('inviteEmail').value.trim() });
+      const d = await post('../api/shared/invite.php', { space_id: +$('space').value, email: identifier, username: identifier });
       $('inviteModal').classList.remove('show');
-      const code = d.invite_code ?? d.code;
-      toast(code ? `Đã mời thành viên. Mã mời: ${code}` : 'Đã gửi lời mời');
+      toast('Đã gửi lời mời tham gia quỹ');
       loadTx();
     } catch (err) { toast(err.message, true); }
   };
 
-  // Thêm giao dịch vào quỹ
+  // Thêm giao dịch vào quỹ (có chọn Người trả & Chia đều / Chia tùy chỉnh từng người)
+  const onCatChange = () => {
+    const isCustom = $('txCat').value === 'custom';
+    $('txCustomCatBox').style.display = isCustom ? 'block' : 'none';
+    if (isCustom) $('txCustomCat').focus();
+  };
+  $('txCat').onchange = onCatChange;
+
+  const getActiveMembers = () => {
+    if (members && members.length) return members;
+    if (balances && balances.length) return balances.map(b => ({ id: b.user_id, full_name: b.user_name }));
+    return me && myId() ? [{ id: myId(), full_name: myName() || 'Tôi' }] : [];
+  };
+
+  const updateSplitUI = () => {
+    const isExp = $('txType').value === 'expense';
+    $('txSplitSection').style.display = isExp ? 'block' : 'none';
+    if (!isExp) return;
+    const mode = $('txSplitMode').value;
+    const memList = getActiveMembers();
+    const totalAmt = +$('txAmount').value || 0;
+    const count = memList.length || 1;
+
+    if (mode === 'equal') {
+      $('txSplitEqualHint').style.display = 'block';
+      $('txSplitCustomBox').style.display = 'none';
+      const each = totalAmt > 0 ? Math.round(totalAmt / count) : 0;
+      $('txSplitEqualHint').innerHTML = `<i class="fa-solid fa-users"></i> Chia đều cho <b>${count} thành viên</b>: mỗi người chịu <b>${money(each)}</b>`;
+    } else {
+      $('txSplitEqualHint').style.display = 'none';
+      $('txSplitCustomBox').style.display = 'block';
+      const existingInputs = $('txSplitInputs').querySelectorAll('input[data-uid]');
+      if (existingInputs.length !== memList.length) {
+        const defaultEach = totalAmt > 0 ? Math.round(totalAmt / count) : 0;
+        $('txSplitInputs').innerHTML = memList.map((m, idx) => {
+          const uid = m.user_id ?? m.id;
+          const val = idx === memList.length - 1 ? Math.max(0, totalAmt - defaultEach * (count - 1)) : defaultEach;
+          return `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <span style="font-size:13.5px; font-weight:600; flex:1;">${esc(nameOf(m) || m.username || 'Thành viên')}</span>
+            <input type="number" class="split-inp" data-uid="${uid}" min="0" step="1000" value="${val || ''}" placeholder="0" style="width:140px; padding:7px 10px;">
+          </div>`;
+        }).join('');
+        $('txSplitInputs').querySelectorAll('.split-inp').forEach(inp => inp.addEventListener('input', checkCustomSplitSum));
+      }
+      checkCustomSplitSum();
+    }
+  };
+
+  const checkCustomSplitSum = () => {
+    const totalAmt = +$('txAmount').value || 0;
+    let sum = 0;
+    $('txSplitInputs').querySelectorAll('.split-inp').forEach(inp => { sum += (+inp.value || 0); });
+    const diff = totalAmt - sum;
+    const el = $('txSplitCheck');
+    if (!totalAmt) {
+      el.innerHTML = `<span class="muted">Tổng đã chia: ${money(sum)}</span>`;
+    } else if (Math.abs(diff) <= 1) {
+      el.innerHTML = `<span class="green"><i class="fa-solid fa-circle-check"></i> Khớp 100% tổng chi (${money(sum)})</span>`;
+    } else if (diff > 0) {
+      el.innerHTML = `<span class="red"><i class="fa-solid fa-triangle-exclamation"></i> Còn thiếu ${money(diff)} (đã chia ${money(sum)} / ${money(totalAmt)})</span>`;
+    } else {
+      el.innerHTML = `<span class="red"><i class="fa-solid fa-triangle-exclamation"></i> Vượt quá ${money(Math.abs(diff))} (đã chia ${money(sum)} / ${money(totalAmt)})</span>`;
+    }
+  };
+
   const fillCats = () => {
-    $('txCat').innerHTML = cats.filter(c => c.type === $('txType').value)
-      .map(c => `<option value="${c.id ?? c.category_id}">${esc(c.name ?? c.category_name)}</option>`).join('');
+    let available = cats.filter(c => c.type === $('txType').value);
+    if (!available.length) {
+      available = DEFAULT_CATS.filter(c => c.type === $('txType').value);
+    }
+    $('txCat').innerHTML = available
+      .map(c => `<option value="${c.id ?? c.category_id}">${esc(c.name ?? c.category_name)}</option>`).join('')
+      + '<option value="custom">+ Thêm danh mục mới...</option>';
+    onCatChange();
+    updateSplitUI();
   };
   $('txType').onchange = fillCats;
+  $('txSplitMode').onchange = updateSplitUI;
+  $('txAmount').addEventListener('input', updateSplitUI);
+
   $('addTx').onclick = () => {
     $('txForm').reset();
     $('txDate').value = new Date().toLocaleDateString('sv-SE');
-    fillCats(); open('txModal');
+    const memList = getActiveMembers();
+    $('txPayer').innerHTML = memList.map(m => {
+      const uid = m.user_id ?? m.id;
+      return `<option value="${uid}">${esc(nameOf(m) || m.username || 'Thành viên')}</option>`;
+    }).join('');
+    if (myId()) $('txPayer').value = myId();
+    $('txSplitInputs').innerHTML = '';
+    fillCats();
+    open('txModal');
   };
+
   $('txForm').onsubmit = async e => {
     e.preventDefault();
+    const isCustom = $('txCat').value === 'custom';
+    const customName = isCustom ? $('txCustomCat').value.trim() : '';
+    if (isCustom && !customName) return toast('Vui lòng nhập tên danh mục mới', true);
+
+    const amount = +$('txAmount').value;
+    if (amount <= 0) return toast('Nhập số tiền lớn hơn 0', true);
+
+    const splitMode = $('txType').value === 'expense' ? $('txSplitMode').value : 'equal';
+    let splits = [];
+    if (splitMode === 'custom') {
+      let sum = 0;
+      $('txSplitInputs').querySelectorAll('.split-inp').forEach(inp => {
+        const v = +inp.value || 0;
+        sum += v;
+        splits.push({ user_id: +inp.dataset.uid, amount: v });
+      });
+      if (Math.abs(sum - amount) > 1) {
+        return toast(`Tổng tiền chia (${money(sum)}) chưa khớp tổng chi (${money(amount)})`, true);
+      }
+    }
+
     const body = {
-      space_id: +$('space').value, type: $('txType').value, category_id: +$('txCat').value,
-      amount: +$('txAmount').value, date: $('txDate').value, transaction_date: $('txDate').value, note: $('txNote').value.trim()
+      space_id: +$('space').value,
+      type: $('txType').value,
+      paid_by: +$('txPayer').value || myId(),
+      category_id: isCustom ? null : +$('txCat').value,
+      category_name: customName,
+      amount,
+      split_mode: splitMode,
+      splits,
+      date: $('txDate').value,
+      transaction_date: $('txDate').value,
+      note: $('txNote').value.trim()
     };
-    if (!body.category_id || body.amount <= 0) return toast('Chọn danh mục và nhập số tiền lớn hơn 0', true);
     try {
       await post('../api/shared/transactions.php', body);
       $('txModal').classList.remove('show');
-      toast('Đã thêm giao dịch vào quỹ');
+      toast('Đã lưu chi tiêu nhóm thành công!');
       loadTx();
     } catch (err) { toast(err.message, true); }
   };
 
-  // ===== Sự kiện chung =====
-  document.querySelectorAll('#seg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+  // Sự kiện chọn quỹ
   $('space').onchange = loadTx;
 
+  // Khởi động
   (async () => {
     me = await initUser();
-    try { cats = list(await api('../api/category/list.php')); } catch (e) {}
-    setMode('personal');
+    try {
+      const catData = await api('../api/category/list.php');
+      cats = list(catData);
+    } catch (e) {
+      cats = DEFAULT_CATS;
+    }
+    if (!cats || !cats.length) cats = DEFAULT_CATS;
+    loadSpaces();
   })();
 })();
 </script>

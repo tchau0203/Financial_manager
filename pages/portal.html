@@ -735,7 +735,7 @@
                         </div>
                     </div>
 
-                    <a href="feed.html" class="pcard-btn-action">
+                    <a href="feed-camera.html" class="pcard-btn-action">
                         <span>Đổi Qua Ứng Dụng Điện Thoại</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </a>
@@ -766,8 +766,8 @@
             // Tải thông tin người dùng
             try {
                 const res = await apiFetch('/auth/me.php', { method: 'GET' });
-                if (res && res.success && res.data) {
-                    const u = res.data;
+                const u = (res && (res.data || res.user)) ? (res.data || res.user) : null;
+                if (res && res.success && u) {
                     const name = u.full_name || u.username || 'Bạn';
                     document.getElementById('userDisplayName').textContent = name;
                     document.getElementById('heroUserName').textContent = name;
@@ -777,10 +777,10 @@
                     // Chỉ hiển thị nút Quản trị nếu tài khoản là Admin
                     const adminBtn = document.getElementById('portalAdminBtn');
                     if (adminBtn) {
-                        if (u.role === 'admin') {
-                            adminBtn.style.display = 'inline-flex';
+                        if (String(u.role || '').toLowerCase() === 'admin') {
+                            adminBtn.style.setProperty('display', 'inline-flex', 'important');
                         } else {
-                            adminBtn.style.display = 'none';
+                            adminBtn.style.setProperty('display', 'none', 'important');
                         }
                     }
                 } else {

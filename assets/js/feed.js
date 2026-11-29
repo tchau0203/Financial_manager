@@ -537,7 +537,14 @@
         });
 
         // Camera app
-        $('fab').addEventListener('click', () => openCamApp(true));
+        $('fab').addEventListener('click', (e) => {
+            if (window.innerWidth <= 768) {
+                e.preventDefault();
+                window.location.href = 'feed-camera.html';
+                return;
+            }
+            openCamApp(true);
+        });
         $('btnUpload').addEventListener('click', () => { resetForm(); $('fileGallery').click(); });
         $('camClose').addEventListener('click', closeCamApp);
         $('camApp').addEventListener('click', (e) => { if (e.target === $('camApp')) closeCamApp(); });

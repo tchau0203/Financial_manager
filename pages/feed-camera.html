@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Camera Locket - CashManager</title>
+    <link rel="manifest" href="../manifest.json">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <!-- Fonts: Plus Jakarta Sans, Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Tesseract.js OCR chạy trực tiếp trên trình duyệt (quét tổng tiền hóa đơn không cần server ngoài) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+
+    <style>
+        :root {
+            --bg-app: #000000;
+            --purple-accent: #bf5af2;
+            --purple-gradient: linear-gradient(135deg, #7c3aed 0%, #bf5af2 100%);
+            --surface-frame: #1c1c1e;
+            --surface-glass: rgba(255, 255, 255, 0.16);
+            --surface-panel: #111111;
+            --text-white: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.45);
+            --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-amount: 'Space Grotesk', -apple-system, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000000;
+            color: var(--text-white);
+            font-family: var(--font-main);
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pc-back-portal {
+            position: fixed;
+            top: 18px;
+            left: 18px;
+            z-index: 90;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 16px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #e4e4e7;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            backdrop-filter: blur(10px);
+        }
+        .pc-back-portal:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+        @media (max-width: 768px) { .pc-back-portal { display: none !important; } }
+
+        /* ===== CONTAINER ĐIỆN THOẠI ĐỒNG NHẤT TRÊN WEB & MOBILE ===== */
+        .locket-screen {
+            display: flex;
+            flex-direction: column;
+            width: min(430px, 100vw);
+            height: min(860px, 100dvh);
+            margin: 0 auto;
+            position: relative;
+            background: #000000;
+            justify-content: space-between;
+            padding-bottom: calc(env(safe-area-inset-bottom, 10px) + 64px);
+            overflow: hidden;
+        }
+        @media (min-width: 769px) {
+            .locket-screen {
+                border-radius: 38px;
+                border: 1px solid #27272a;
+                box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
+            }
+        }
+
+        /* 1. TOP BAR */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: calc(env(safe-area-inset-top, 12px) + 6px) 18px 4px;
+            background: transparent;
+            z-index: 20;
+        }
+
+        .top-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--surface-glass);
+            border: none;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 19px;
+            cursor: pointer;
+            backdrop-filter: blur(14px);
+            text-decoration: none;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .top-btn:active {
+            transform: scale(0.92);
+        }
+
+        .top-btn-crown i {
+            background: linear-gradient(135deg, #38bdf8 0%, #bf5af2 50%, #f43f5e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 20px;
+        }
+
+        /* 2. KHUNG CAMERA / PREVIEW ẢNH (CHUẨN ẢNH 2 LOCKET WIDGET) */
+        .camera-container-wrap {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex: 1;
+            min-height: 0;
+            padding: 2px 14px;
+        }
+
+        .camera-viewport {
+            position: relative;
+            width: 100%;
+            max-width: 440px;
+            height: 56vh;
+            max-height: 520px;
+            border-radius: 36px;
+            background: var(--surface-frame);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 16px 45px rgba(0, 0, 0, 0.85);
+            cursor: pointer;
+        }
+
+        /* Video Stream & Image Preview: TRÀN VIỀN 100% KHUNG */
+        #cameraVideo, #previewImage {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 36px;
+            display: block;
+        }
+
+        #cameraVideo.mirror {
+            transform: scaleX(-1);
+        }
+
+        #previewImage {
+            display: none;
+            z-index: 2;
+        }
+
+        /* Placeholder khi chưa chụp */
+        .camera-empty-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.45);
+            font-size: 13px;
+            gap: 12px;
+            padding: 20px;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .camera-empty-placeholder i {
+            font-size: 44px;
+            opacity: 0.6;
+        }
+
+        .btn-https-hint {
+            margin-top: 8px;
+            padding: 9px 18px;
+            border-radius: 999px;
+            background: rgba(191, 90, 242, 0.25);
+            border: 1px solid rgba(191, 90, 242, 0.6);
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            pointer-events: auto;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .btn-https-hint:active {
+            background: rgba(191, 90, 242, 0.45);
+            transform: scale(0.96);
+        }
+
+        /* Chớp flash trắng khi chụp */
+        .camera-flash-overlay {
+            position: absolute;
+            inset: 0;
+            background: #ffffff;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.08s ease;
+            z-index: 15;
+            border-radius: 36px;
+        }
+
+        .camera-flash-overlay.flashing {
+            opacity: 0.95;
+        }
+
+        /* Overlay Controls BÊN TRONG KHUNG (Góc phải xếp dọc) */
+        .camera-internal-controls {
+            position: absolute;
+            right: 14px;
+            bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .in-cam-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.48);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .in-cam-btn:active {
+            transform: scale(0.9);
+            background: rgba(0, 0, 0, 0.75);
+        }
+
+        .in-cam-btn.flash-on {
+            color: #facc15;
+            border-color: #facc15;
+        }
+
+        /* Nút "+" tròn màu tím #bf5af2 đặt giữa-dưới trong khung */
+        .btn-in-cam-plus {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: var(--purple-accent);
+            color: #ffffff;
+            border: none;
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 20px rgba(191, 90, 242, 0.5);
+            cursor: pointer;
+            z-index: 10;
+            transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+            user-select: none;
+        }
+
+        .btn-in-cam-plus:active {
+            transform: translateX(-50%) scale(0.92);
+        }
+
+        /* 3. BOTTOM CONTROLS (Ngoài khung camera) */
+        .bottom-controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 380px;
+            margin: 8px auto 0;
+            padding: 0 20px;
+            z-index: 10;
+        }
+
+        .ctrl-side-btn {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: none;
+            border: none;
+            color: #ffffff;
+            font-size: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+            user-select: none;
+        }
+
+        .ctrl-side-btn:active {
+            transform: scale(0.88);
+            opacity: 0.7;
+        }
+
+        /* Nút chụp lớn nhất kiểu Locket */
+        .locket-shutter-btn {
+            position: relative;
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            border: 3.5px solid var(--purple-accent);
+            background: transparent;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            outline: none;
+            transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+            user-select: none;
+        }
+
+        .locket-shutter-btn:active {
+            transform: scale(0.92);
+        }
+
+        .shutter-core {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--purple-accent);
+            font-size: 24px;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+
+        /* Khi đã có ảnh -> đổi viền và core sang xanh/tím xác nhận */
+        .locket-shutter-btn.has-photo {
+            border-color: #10b981;
+        }
+
+        .locket-shutter-btn.has-photo .shutter-core {
+            background: #10b981;
+            color: #ffffff;
+        }
+
+        /* 4. PILL BUTTON "THỐNG KÊ" & MŨI TÊN ⌄ */
+        .stat-pill-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 8px 0 2px;
+            z-index: 10;
+        }
+
+        .btn-stat-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 24px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 600;
+            text-decoration: none;
+            backdrop-filter: blur(10px);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .btn-stat-pill:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .chevron-down-hint {
+            color: rgba(255, 255, 255, 0.35);
+            font-size: 13px;
+            margin-top: 4px;
+        }
+
+        /* 5. FIXED BOTTOM NAVIGATION BAR (Nằm gọn bên trong khung điện thoại) */
+        .locket-bottom-nav {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: calc(64px + env(safe-area-inset-bottom, 0px));
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            background: #000000;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            z-index: 30;
+            width: 100%;
+        }
+
+        .l-nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 6px 12px;
+            transition: color 0.15s ease;
+        }
+
+        .l-nav-item i {
+            font-size: 20px;
+        }
+
+        .l-nav-item.active {
+            color: var(--purple-accent);
+        }
+
+        .l-nav-item.active i {
+            color: var(--purple-accent);
+        }
+
+        /* ===== MÀN HÌNH THÊM GIAO DỊCH SAU KHI CHỤP (CHUẨN ẢNH MẪU 2) ===== */
+        .slide-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: #000000;
+            z-index: 60;
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .slide-modal-backdrop.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .slide-modal-panel {
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            background: #000000;
+            padding: calc(env(safe-area-inset-top, 10px) + 8px) 16px calc(env(safe-area-inset-bottom, 14px) + 14px);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            transform: translateY(24px);
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .slide-modal-backdrop.show .slide-modal-panel {
+            transform: translateY(0);
+        }
+
+        .add-tx-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            flex-shrink: 0;
+        }
+
+        .add-tx-round {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: none;
+            background: #1c1c1e;
+            color: #ffffff;
+            font-size: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .add-tx-round:active {
+            background: #2c2c2e;
+        }
+
+        .add-tx-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: -0.2px;
+        }
+
+        .add-tx-form {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            gap: 12px;
+        }
+
+        /* Khung ảnh lớn vừa chụp */
+        .shot-hero {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 0.92;
+            max-height: 42vh;
+            border-radius: 30px;
+            overflow: hidden;
+            background: #18181b;
+            flex-shrink: 0;
+        }
+
+        .shot-hero img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* 2 nút Chi tiêu / Thu nhập nổi ở cạnh dưới ảnh */
+        .type-chips-row {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px;
+            border-radius: 999px;
+            background: rgba(15, 15, 18, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .type-chip {
+            padding: 9px 18px;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: #e4e4e7;
+            font-size: 14.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .type-chip.active-expense {
+            background: #ef4444;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.45);
+        }
+
+        .type-chip.active-income {
+            background: #10b981;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.45);
+        }
+
+        /* Hàng Pill Danh mục & Ngày */
+        .meta-pills-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .pill-select-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            background: #1c1c1e;
+            border: 1px solid #27272a;
+            border-radius: 999px;
+            padding: 0 14px;
+            height: 42px;
+            max-width: 62%;
+        }
+
+        .pill-select-wrap select {
+            appearance: none;
+            -webkit-appearance: none;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #e4e4e7;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            padding-right: 22px;
+            max-width: 100%;
+            cursor: pointer;
+        }
+
+        .pill-select-wrap select option {
+            background: #18181b;
+            color: #ffffff;
+        }
+
+        .pill-select-wrap .pill-plus-ic {
+            position: absolute;
+            right: 11px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2c2c2e;
+            color: #a1a1aa;
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .pill-date-btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 42px;
+            padding: 0 18px;
+            border-radius: 999px;
+            border: 1px solid #27272a;
+            background: #1c1c1e;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .pill-date-btn input[type="date"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        /* Viên Pill ĐỊA CHỈ CHÍNH XÁC (📍 10 Hẻm 36 Đường Số 6) */
+        .location-pill-wrap {
+            display: flex;
+            justify-content: center;
+        }
+
+        .location-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 96%;
+            padding: 9px 16px;
+            border-radius: 999px;
+            border: 1px solid #27272a;
+            background: #1c1c1e;
+            color: #f4f4f5;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .location-pill-btn:active {
+            background: #27272a;
+        }
+
+        .location-pill-btn i.loc-pin {
+            color: #ef4444;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .location-pill-btn span.loc-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .location-edit-row {
+            display: none;
+            gap: 6px;
+            width: 100%;
+            max-width: 360px;
+            margin: 0 auto;
+        }
+
+        .location-edit-row.show {
+            display: flex;
+        }
+
+        .location-edit-row input {
+            flex: 1;
+            padding: 9px 14px;
+            border-radius: 999px;
+            border: 1px solid #3f3f46;
+            background: #18181b;
+            color: #fff;
+            font-size: 13.5px;
+            outline: none;
+        }
+
+        .location-edit-row button {
+            padding: 0 14px;
+            border-radius: 999px;
+            border: none;
+            background: #27272a;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* Hộp Số tiền + Mô tả lớn bo tròn (giống Ảnh mẫu 2) */
+        .amount-card-box {
+            background: #1c1c1e;
+            border: 1px solid #27272a;
+            border-radius: 26px;
+            padding: 18px 16px 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .amount-big-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .amount-big-input {
+            width: 220px;
+            max-width: 75%;
+            background: none;
+            border: none;
+            outline: none;
+            color: #ffffff;
+            font-family: var(--font-amount);
+            font-size: 34px;
+            font-weight: 800;
+            text-align: center;
+            letter-spacing: -0.5px;
+        }
+
+        .amount-big-input::placeholder {
+            color: rgba(255, 255, 255, 0.45);
+        }
+
+        .amount-clear-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: #e4e4e7;
+            color: #18181b;
+            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .caption-inline-input {
+            width: 100%;
+            background: none;
+            border: none;
+            outline: none;
+            color: #d4d4d8;
+            font-size: 15px;
+            font-family: inherit;
+            text-align: center;
+            padding: 4px 8px;
+        }
+
+        .caption-inline-input::placeholder {
+            color: #71717a;
+        }
+
+        /* Nút Lưu tím lớn */
+        .btn-submit-post {
+            width: 100%;
+            padding: 15px;
+            border-radius: 999px;
+            border: none;
+            background: linear-gradient(90deg, #bf5af2 0%, #c026d3 100%);
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            margin-top: auto;
+            box-shadow: 0 8px 24px rgba(191, 90, 242, 0.35);
+        }
+
+        .btn-submit-post:disabled {
+            opacity: 0.6;
+        }
+
+        /* ===== GIAO DIỆN GHI ÂM NHẤN GIỮ (CHUẨN ẢNH 1 & 2) ===== */
+        .voice-rec-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 15;
+            background: rgba(18, 18, 22, 0.82);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            padding: 24px;
+            border-radius: 36px;
+        }
+        .voice-rec-overlay.show { display: flex; }
+        .voice-wave-box {
+            width: 72px;
+            height: 72px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .voice-wave-box span {
+            width: 4px;
+            border-radius: 99px;
+            background: #e4e4e7;
+            animation: wavePulse 0.9s ease-in-out infinite;
+        }
+        .voice-wave-box span:nth-child(1) { height: 14px; animation-delay: 0s; }
+        .voice-wave-box span:nth-child(2) { height: 28px; animation-delay: 0.15s; }
+        .voice-wave-box span:nth-child(3) { height: 40px; animation-delay: 0.3s; }
+        .voice-wave-box span:nth-child(4) { height: 26px; animation-delay: 0.45s; }
+        .voice-wave-box span:nth-child(5) { height: 16px; animation-delay: 0.6s; }
+        @keyframes wavePulse {
+            0%, 100% { transform: scaleY(0.55); opacity: 0.6; }
+            50% { transform: scaleY(1.25); opacity: 1; background: #ffffff; }
+        }
+        .voice-rec-status {
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+        .voice-live-pill {
+            min-height: 44px;
+            max-width: 92%;
+            padding: 10px 20px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            word-break: break-word;
+        }
+        #btnMic {
+            transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #btnMic.recording {
+            width: 68px !important;
+            height: 68px !important;
+            border-radius: 50% !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            transform: scale(1.08);
+            box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.18);
+        }
+        #btnMic.recording i { color: #000000 !important; font-size: 26px !important; }
+
+        /* Khung Voice trong màn hình Thêm giao dịch (Ảnh 2) */
+        .voice-hero-box {
+            display: none;
+            width: 100%;
+            height: 100%;
+            background: #2c2c2e;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            padding-bottom: 42px;
+        }
+        .voice-hero-box.show { display: flex; }
+        .voice-hero-mic-ic {
+            font-size: 62px;
+            color: rgba(255, 255, 255, 0.12);
+        }
+        .voice-hero-play-btn {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.12);
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .voice-hero-play-btn.ready { color: #ffffff; background: rgba(255, 255, 255, 0.18); }
+        .voice-hero-play-btn:active { transform: scale(0.92); }
+            transition: border-color 0.2s;
+        }
+
+        .form-select:focus, .form-input-text:focus {
+            border-color: var(--purple-accent);
+        }
+
+        /* Submit Button Gradient */
+        .btn-submit-post {
+            width: 100%;
+            padding: 15px;
+            border-radius: 14px;
+            border: none;
+            background: var(--purple-gradient);
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(124, 58, 237, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 18px;
+            transition: transform 0.15s ease, opacity 0.2s;
+        }
+
+        .btn-submit-post:active {
+            transform: scale(0.98);
+        }
+
+        .btn-submit-post:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        /* Toast thông báo */
+        .toast-popup {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: rgba(24, 24, 27, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            color: #ffffff;
+            padding: 10px 20px;
+            border-radius: 999px;
+            font-size: 13.5px;
+            font-weight: 600;
+            z-index: 100;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .toast-popup.show {
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <a href="portal.html" class="pc-back-portal" title="Quay về Cổng Không Gian"><i class="fa-solid fa-arrow-left"></i> Về Cổng</a>
+
+    <div class="locket-screen">
+        <!-- 1. TOP BAR (Chuẩn Ảnh 2) -->
+        <header class="top-bar">
+            <!-- Nút vương miện gradient bên trái -->
+            <a href="feed.html" class="top-btn top-btn-crown" title="Xem Feed cộng đồng" aria-label="Xem Feed">
+                <i class="fa-solid fa-crown"></i>
+            </a>
+
+            <!-- Nút Cài đặt tròn tối bên phải -->
+            <a href="account.html" class="top-btn" title="Cài đặt tài khoản" aria-label="Cài đặt">
+                <i class="fa-solid fa-gear"></i>
+            </a>
+        </header>
+
+        <!-- 2. KHUNG CAMERA / PREVIEW ẢNH (Aspect 4/3 bo tròn 36px - TRÀN VIỀN ẢNH NHƯ ẢNH 2) -->
+        <div class="camera-container-wrap">
+            <div class="camera-viewport" id="cameraViewport">
+                <!-- Video Stream (khi camera trực tiếp hoạt động) -->
+                <video id="cameraVideo" autoplay playsinline muted></video>
+
+                <!-- Ảnh đã chụp hoặc đã chọn (TRÀN VIỀN 100% KHUNG Y NHƯ ẢNH 2) -->
+                <img id="previewImage" alt="Ảnh hóa đơn / món ăn">
+
+                <!-- Placeholder khi chưa có camera stream hoặc chưa có ảnh -->
+                <div class="camera-empty-placeholder" id="emptyPlaceholder">
+                    <i class="fa-solid fa-camera"></i>
+                    <span id="placeholderText">Chạm để chụp ảnh hoặc mở camera</span>
+                    <button type="button" id="btnHttpsSwitch" class="btn-https-hint" style="display: none;">
+                        <i class="fa-solid fa-shield-halved"></i> Mở bằng HTTPS để bật camera
+                    </button>
+                </div>
+
+                <!-- Flash Overlay -->
+                <div class="camera-flash-overlay" id="flashOverlay"></div>
+
+                <!-- Overlay Đang Ghi Âm (Chuẩn Ảnh mẫu 1) -->
+                <div class="voice-rec-overlay" id="voiceRecOverlay">
+                    <div class="voice-wave-box">
+                        <span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                    <div class="voice-rec-status" id="voiceRecStatus">Đang ghi âm...</div>
+                    <div class="voice-live-pill" id="voiceLivePill">Hãy nói VD: "Ăn tối 50.000"</div>
+                </div>
+
+                <!-- Overlay Controls BÊN TRONG KHUNG (Góc phải stack dọc chuẩn Ảnh 2) -->
+                <div class="camera-internal-controls">
+                    <!-- Zoom Toggle (1x / 2x / 0.5x) -->
+                    <button type="button" class="in-cam-btn" id="btnZoom" title="Thu phóng">1x</button>
+                    <!-- Flash Toggle ⚡ -->
+                    <button type="button" class="in-cam-btn" id="btnFlash" title="Bật/Tắt đèn Flash">
+                        <i class="fa-solid fa-bolt"></i>
+                    </button>
+                    <!-- Flip Camera 🔄 -->
+                    <button type="button" class="in-cam-btn" id="btnFlip" title="Đổi camera trước/sau">
+                        <i class="fa-solid fa-camera-rotate"></i>
+                    </button>
+                </div>
+
+                <!-- Nút "+" tròn màu tím #bf5af2 đặt giữa-dưới trong khung chuẩn Ảnh 2 -->
+                <button type="button" class="btn-in-cam-plus" id="btnInCamPlus" title="Chụp ảnh mới">
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. BOTTOM CONTROLS (Ngoài khung camera chuẩn Ảnh 2) -->
+        <div class="bottom-controls-row">
+            <!-- Trái: Thư viện ảnh (icon ảnh chồng ảnh) -->
+            <label for="galleryDirectInput" class="ctrl-side-btn" id="btnGallery" title="Chọn ảnh từ máy" role="button">
+                <i class="fa-regular fa-images"></i>
+            </label>
+
+            <!-- Giữa: Nút chụp lớn nhất (Vòng ngoài border tím, vòng trong trắng) -->
+            <button type="button" class="locket-shutter-btn" id="btnShutter" title="Chụp ảnh">
+                <span class="shutter-core" id="shutterCore"></span>
+            </button>
+
+            <!-- Phải: Nút mic voice note -->
+            <button type="button" class="ctrl-side-btn" id="btnMic" title="Ghi âm / Ghi chú giọng nói">
+                <i class="fa-solid fa-microphone"></i>
+            </button>
+        </div>
+
+        <!-- 4. PILL BUTTON "THỐNG KÊ" & MŨI TÊN ⌄ (Chuẩn Ảnh 2) -->
+        <div class="stat-pill-section">
+            <a href="report.html" class="btn-stat-pill" title="Xem báo cáo tài chính">
+                <i class="fa-solid fa-chart-simple"></i>
+                <span>Thống kê</span>
+            </a>
+            <a href="feed.html" title="Xem bảng tin ảnh đã đăng" style="color:inherit;text-decoration:none;display:inline-flex;padding:2px 10px;"><i class="fa-solid fa-chevron-down chevron-down-hint"></i></a>
+        </div>
+
+        <!-- 5. FIXED BOTTOM NAVIGATION BAR (Chuẩn Ảnh 2) -->
+        <nav class="locket-bottom-nav">
+            <a href="calendar.html" class="l-nav-item">
+                <i class="fa-regular fa-calendar-days"></i>
+                <span>Lịch</span>
+            </a>
+            <a href="feed-camera.html" class="l-nav-item active">
+                <i class="fa-solid fa-house"></i>
+                <span>Trang chủ</span>
+            </a>
+            <a href="mobile_budget.html" class="l-nav-item">
+                <i class="fa-solid fa-wallet"></i>
+                <span>Ví</span>
+            </a>
+            <a href="mobile_map.html" class="l-nav-item">
+                <i class="fa-solid fa-map"></i>
+                <span>Bản đồ</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- MÀN HÌNH THÊM GIAO DỊCH SAU KHI CHỤP (CHUẨN ẢNH MẪU 2 CÓ ĐỊA CHỈ CHÍNH XÁC) -->
+    <div class="slide-modal-backdrop" id="slideModalBackdrop">
+        <div class="slide-modal-panel" id="slideModalPanel">
+            <div class="add-tx-topbar">
+                <button type="button" class="add-tx-round" id="btnCloseModal" title="Đóng / Chụp lại"><i class="fa-solid fa-xmark"></i></button>
+                <span class="add-tx-title">Thêm giao dịch</span>
+                <button type="button" class="add-tx-round" id="btnSavePhotoLocal" title="Tải ảnh về máy"><i class="fa-solid fa-download"></i></button>
+            </div>
+
+            <form id="transactionForm" class="add-tx-form">
+                <!-- Ảnh vừa chụp HOẶC Khung Ghi âm (Ảnh 2) + 2 nút Chi tiêu / Thu nhập nổi -->
+                <div class="shot-hero">
+                    <img id="modalThumbImg" src="" alt="Ảnh vừa chụp">
+                    <div class="voice-hero-box" id="voiceHeroBox">
+                        <i class="fa-solid fa-microphone voice-hero-mic-ic"></i>
+                        <button type="button" class="voice-hero-play-btn ready" id="btnPlayVoiceHero" title="Nghe lại ghi âm">
+                            <i class="fa-solid fa-play" style="margin-left:3px;"></i>
+                        </button>
+                    </div>
+                    <div class="type-chips-row">
+                        <button type="button" class="type-chip active-expense" id="chipExpense" data-type="expense">
+                            <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:13px;"></i> Chi tiêu
+                        </button>
+                        <button type="button" class="type-chip" id="chipIncome" data-type="income">
+                            <i class="fa-solid fa-arrow-down-long" style="transform:rotate(-45deg);font-size:14px;"></i> Thu nhập
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hàng Pill 1: Danh mục & Hôm nay -->
+                <div class="meta-pills-row">
+                    <div class="pill-select-wrap">
+                        <select id="selectCategory" required aria-label="Danh mục">
+                            <option value="">Thêm danh mục</option>
+                        </select>
+                        <span class="pill-plus-ic"><i class="fa-solid fa-plus"></i></span>
+                    </div>
+                    <label class="pill-date-btn" title="Chọn ngày giao dịch">
+                        <span id="txDateLabel">Hôm nay</span>
+                        <input type="date" id="inputTxDate">
+                    </label>
+                </div>
+
+                <!-- Hàng Pill 2: Địa chỉ GPS chính xác + Nút Quét tổng tiền Bill OCR -->
+                <div class="location-pill-wrap" style="gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="location-pill-btn" id="btnLocationPill" title="Bấm để định vị lại hoặc chỉnh sửa địa chỉ">
+                        <i class="fa-solid fa-location-dot loc-pin"></i>
+                        <span class="loc-text" id="locationPillText">Đang lấy địa chỉ chính xác...</span>
+                    </button>
+                    <button type="button" class="location-pill-btn" id="btnScanBillOcr" title="Quét tự động tổng tiền trên hóa đơn" style="border-color:rgba(191,90,242,0.5); color:#e879f9;">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span class="loc-text" id="scanBillText">Quét tổng bill</span>
+                    </button>
+                </div>
+                <div class="location-edit-row" id="locationEditRow">
+                    <input type="text" id="inputLocationManual" placeholder="Nhập địa chỉ chính xác..." maxlength="255">
+                    <button type="button" id="btnRefreshGps" title="Định vị lại GPS"><i class="fa-solid fa-crosshairs"></i></button>
+                    <button type="button" id="btnDoneLocation">Xong</button>
+                </div>
+
+                <!-- Hộp Số tiền + Mô tả -->
+                <div class="amount-card-box">
+                    <div class="amount-big-wrap">
+                        <input type="text" class="amount-big-input" id="inputAmount" inputmode="numeric" placeholder="0 đ" autocomplete="off" required>
+                        <button type="button" class="amount-clear-btn" id="btnClearAmount" title="Xóa số tiền"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <input type="text" id="inputCaption" class="caption-inline-input" placeholder="Nhập mô tả" maxlength="500" autocomplete="off">
+                </div>
+
+                <!-- Nút Lưu màu tím -->
+                <button type="submit" class="btn-submit-post" id="btnSubmitPost">
+                    <i class="fa-solid fa-check"></i> Lưu
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Hidden Native Inputs: Kích hoạt Máy ảnh & Thư viện 100% trên iPhone / Android -->
+    <input type="file" id="cameraDirectInput" accept="image/*" capture="environment" style="position: absolute; width: 0.1px; height: 0.1px; opacity: 0; pointer-events: none; z-index: -1;">
+    <input type="file" id="galleryDirectInput" accept="image/*" style="position: absolute; width: 0.1px; height: 0.1px; opacity: 0; pointer-events: none; z-index: -1;">
+    <canvas id="hiddenCanvas" style="display: none;"></canvas>
+
+    <!-- Toast Notification -->
+    <div class="toast-popup" id="toastPopup">Thông báo</div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        // Elements
+        const viewport = document.getElementById('cameraViewport');
+        const video = document.getElementById('cameraVideo');
+        const previewImg = document.getElementById('previewImage');
+        const emptyPlaceholder = document.getElementById('emptyPlaceholder');
+        const flashOverlay = document.getElementById('flashOverlay');
+        const btnShutter = document.getElementById('btnShutter');
+        const shutterCore = document.getElementById('shutterCore');
+        const btnFlip = document.getElementById('btnFlip');
+        const btnFlash = document.getElementById('btnFlash');
+        const btnZoom = document.getElementById('btnZoom');
+        const btnMic = document.getElementById('btnMic');
+        const cameraInput = document.getElementById('cameraDirectInput');
+        const galleryInput = document.getElementById('galleryDirectInput');
+        const canvas = document.getElementById('hiddenCanvas');
+        const toastEl = document.getElementById('toastPopup');
+        const btnInCamPlus = document.getElementById('btnInCamPlus');
+        const btnHttpsSwitch = document.getElementById('btnHttpsSwitch');
+        const placeholderText = document.getElementById('placeholderText');
+
+        // Modal Elements
+        const modalBackdrop = document.getElementById('slideModalBackdrop');
+        const btnCloseModal = document.getElementById('btnCloseModal');
+        const modalThumb = document.getElementById('modalThumbImg');
+        const inputAmount = document.getElementById('inputAmount');
+        const chipExpense = document.getElementById('chipExpense');
+        const chipIncome = document.getElementById('chipIncome');
+        const selectCategory = document.getElementById('selectCategory');
+        const inputCaption = document.getElementById('inputCaption');
+        const transactionForm = document.getElementById('transactionForm');
+        const btnSubmit = document.getElementById('btnSubmitPost');
+
+        // State
+        let stream = null;
+        let isCameraStreamActive = false;
+        let currentFacingMode = 'environment';
+        let isFlashOn = false;
+        let currentZoomLevel = 1;
+        let capturedBlob = null;
+        let capturedDataUrl = null;
+        let selectedType = 'expense';
+        let categoriesData = [];
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            setTimeout(() => toastEl.classList.remove('show'), 2600);
+        }
+
+        // ===== 1. CAMERA STREAM (Khi chạy trên HTTPS / thiết bị hỗ trợ) =====
+        async function startCamera() {
+            stopCamera();
+            if (capturedDataUrl) return; // Nếu đã có ảnh preview thì giữ nguyên
+
+            // Thiết lập các thuộc tính inline chuẩn iOS Safari
+            video.setAttribute('autoplay', '');
+            video.setAttribute('muted', '');
+            video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', '');
+            video.muted = true;
+            video.playsInline = true;
+
+            const isHttpInsecure = location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                isCameraStreamActive = false;
+                video.style.display = 'none';
+                if (!capturedDataUrl) {
+                    emptyPlaceholder.style.display = 'flex';
+                    if (isHttpInsecure) {
+                        placeholderText.textContent = 'iOS yêu cầu HTTPS để mở Camera trực tiếp';
+                        btnHttpsSwitch.style.display = 'inline-flex';
+                    }
+                }
+                return;
+            }
+
+            try {
+                let streamObj = null;
+                try {
+                    streamObj = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            facingMode: { ideal: currentFacingMode },
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        },
+                        audio: false
+                    });
+                } catch (e1) {
+                    // Fallback constraints cơ bản
+                    streamObj = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: currentFacingMode },
+                        audio: false
+                    });
+                }
+
+                stream = streamObj;
+                video.srcObject = stream;
+                video.style.display = 'block';
+                video.classList.toggle('mirror', currentFacingMode === 'user');
+                emptyPlaceholder.style.display = 'none';
+                isCameraStreamActive = true;
+
+                try {
+                    await video.play();
+                } catch (playErr) {
+                    console.log('Video play cần tương tác người dùng:', playErr);
+                }
+            } catch (err) {
+                console.warn('Camera stream không thể chạy trực tiếp:', err);
+                isCameraStreamActive = false;
+                video.style.display = 'none';
+                if (!capturedDataUrl) {
+                    emptyPlaceholder.style.display = 'flex';
+                    if (isHttpInsecure) {
+                        placeholderText.textContent = 'Mở bằng HTTPS để bật camera';
+                        btnHttpsSwitch.style.display = 'inline-flex';
+                    }
+                }
+            }
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            video.srcObject = null;
+            isCameraStreamActive = false;
+        }
+
+        if (btnHttpsSwitch) {
+            btnHttpsSwitch.addEventListener('click', (e) => {
+                e.stopPropagation();
+                window.location.href = 'https://' + location.host + location.pathname + location.search;
+            });
+        }
+
+        // Chạm vào nút "+" ở giữa khung
+        if (btnInCamPlus) {
+            btnInCamPlus.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (capturedDataUrl) {
+                    openSlideModal(capturedDataUrl);
+                } else if (isCameraStreamActive) {
+                    captureFromVideo();
+                } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    startCamera();
+                } else {
+                    cameraInput.click();
+                }
+            });
+        }
+
+        // Chạm vào khung ảnh -> Nếu chưa có ảnh thì kích hoạt chụp camera
+        viewport.addEventListener('click', (e) => {
+            if (e.target.closest('.camera-internal-controls') || e.target.closest('.btn-in-cam-plus') || e.target.closest('#btnHttpsSwitch')) return;
+            if (capturedDataUrl) {
+                openSlideModal(capturedDataUrl);
+            } else if (isCameraStreamActive) {
+                captureFromVideo();
+            } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                startCamera();
+            } else {
+                cameraInput.click();
+            }
+        });
+
+        // Nút Flip Camera
+        btnFlip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            cameraInput.setAttribute('capture', currentFacingMode);
+            if (isCameraStreamActive) {
+                startCamera();
+            } else {
+                showToast(currentFacingMode === 'user' ? 'Đã đổi: Camera trước (Selfie)' : 'Đã đổi: Camera sau');
+            }
+        });
+
+        // Nút Flash
+        btnFlash.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            isFlashOn = !isFlashOn;
+            btnFlash.classList.toggle('flash-on', isFlashOn);
+            if (stream) {
+                const track = stream.getVideoTracks()[0];
+                const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+                if (capabilities.torch) {
+                    try {
+                        await track.applyConstraints({ advanced: [{ torch: isFlashOn }] });
+                    } catch (_) {}
+                }
+            }
+            showToast(isFlashOn ? 'Đèn Flash: BẬT' : 'Đèn Flash: TẮT');
+        });
+
+        // Nút Zoom (1x -> 2x -> 0.5x)
+        const zoomLevels = [1, 2, 0.5];
+        btnZoom.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const nextIdx = (zoomLevels.indexOf(currentZoomLevel) + 1) % zoomLevels.length;
+            currentZoomLevel = zoomLevels[nextIdx];
+            btnZoom.textContent = currentZoomLevel + 'x';
+
+            if (stream) {
+                const track = stream.getVideoTracks()[0];
+                const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+                if (capabilities.zoom) {
+                    try {
+                        const targetZoom = Math.min(Math.max(currentZoomLevel, capabilities.zoom.min), capabilities.zoom.max);
+                        await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+                    } catch (_) {}
+                }
+            } else {
+                showToast('Thu phóng: ' + currentZoomLevel + 'x');
+            }
+        });
+
+        // ===== 2. HIỂN THỊ ẢNH TRÀN VIỀN KHUNG CHUẨN ẢNH 2 =====
+        function triggerFlashAnimation() {
+            flashOverlay.classList.add('flashing');
+            setTimeout(() => flashOverlay.classList.remove('flashing'), 120);
+        }
+
+        function handlePhotoAcquired(dataUrl, blob) {
+            capturedDataUrl = dataUrl;
+            capturedBlob = blob;
+
+            // Đặt ảnh tràn viền khung 100% đúng chuẩn Ảnh 2
+            previewImg.src = dataUrl;
+            previewImg.style.display = 'block';
+            video.style.display = 'none';
+            emptyPlaceholder.style.display = 'none';
+
+            // Cập nhật nút chụp thành icon kiểm tra ✓
+            btnShutter.classList.add('has-photo');
+            shutterCore.innerHTML = '<i class="fa-solid fa-check"></i>';
+
+            // Mở slide-up modal nhập thông tin
+            openSlideModal(dataUrl);
+        }
+
+        // Chụp từ Camera Stream
+        function captureFromVideo() {
+            triggerFlashAnimation();
+
+            if (!video.videoWidth || !isCameraStreamActive) {
+                cameraInput.click();
+                return;
+            }
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+
+            if (currentFacingMode === 'user') {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob((blob) => {
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                handlePhotoAcquired(dataUrl, blob);
+            }, 'image/jpeg', 0.9);
+        }
+
+        // Bấm nút Shutter lớn
+        btnShutter.addEventListener('click', () => {
+            if (capturedDataUrl) {
+                openSlideModal(capturedDataUrl);
+            } else if (isCameraStreamActive) {
+                captureFromVideo();
+            } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                startCamera();
+            } else {
+                cameraInput.click();
+            }
+        });
+
+        // Xử lý khi chọn ảnh từ Camera hoặc Thư viện
+        function onFileSelected(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                handlePhotoAcquired(event.target.result, file);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        cameraInput.addEventListener('change', onFileSelected);
+        galleryInput.addEventListener('change', onFileSelected);
+
+        // ===== GHI ÂM GIỌNG NÓI (NHẤN GIỮ HOẶC CHẠM) & TỰ ĐỘNG PHÂN TÍCH GIAO DỊCH =====
+        const voiceRecOverlay = document.getElementById('voiceRecOverlay');
+        const voiceRecStatus  = document.getElementById('voiceRecStatus');
+        const voiceLivePill   = document.getElementById('voiceLivePill');
+        const voiceHeroBox    = document.getElementById('voiceHeroBox');
+        const btnPlayVoiceHero = document.getElementById('btnPlayVoiceHero');
+
+        let isVoiceMode = false;
+        let isRecording = false;
+        let voiceTranscript = '';
+        let activeRecognition = null;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let recordedAudioUrl = null;
+        let recordedAudioEl = null;
+        let micPressStartTs = 0;
+
+        // Phân tích thông minh câu nói tiếng Việt: "Ăn tối 50.000", "Đổ xăng 50k", "Lương tháng 5 triệu", "Trà sữa 35 nghìn"...
+        function parseVoiceTransaction(rawText) {
+            const text = String(rawText || '').trim();
+            const lower = text.toLowerCase();
+
+            // 1. Nhận diện loại giao dịch (Thu nhập / Chi tiêu)
+            const isIncome = /(lương|thưởng|thu nhập|nhận tiền|tiền về|bán được|hoàn tiền|được cho|lãi|cổ tức)/i.test(lower);
+            const type = isIncome ? 'income' : 'expense';
+
+            // 2. Tách số tiền (hỗ trợ: 50.000, 50,000, 50k, 50 nghìn, 50 ngàn, 2 triệu, 1 triệu rưỡi, 1.5tr, 200 cành...)
+            let amount = 0;
+            const patterns = [
+                { re: /(\d+(?:[.,]\d+)?)\s*(triệu|tr)\s*rưỡi/i, calc: m => parseFloat(m[1].replace(',', '.')) * 1000000 + 500000 },
+                { re: /(\d+(?:[.,]\d+)?)\s*(triệu|tr)\s*(\d+)/i, calc: m => parseFloat(m[1].replace(',', '.')) * 1000000 + parseFloat(m[3]) * (m[3].length === 1 ? 100000 : m[3].length === 2 ? 10000 : 1000) },
+                { re: /(\d+(?:[.,]\d+)?)\s*(triệu|tr)\b/i, calc: m => parseFloat(m[1].replace(',', '.')) * 1000000 },
+                { re: /(\d+(?:[.,]\d+)?)\s*(nghìn|ngàn|k|cành|lít)\b/i, calc: m => parseFloat(m[1].replace(',', '.')) * (m[2].toLowerCase() === 'lít' ? 100000 : 1000) },
+                { re: /(\d{1,3}(?:[.,]\d{3})+)/, calc: m => parseInt(m[1].replace(/[.,]/g, ''), 10) },
+                { re: /(\d{4,10})/, calc: m => parseInt(m[1], 10) },
+                { re: /(\d{1,3})\b/, calc: m => parseInt(m[1], 10) * 1000 }
+            ];
+            for (const p of patterns) {
+                const m = lower.match(p.re);
+                if (m) {
+                    const v = Math.round(p.calc(m));
+                    if (v > 0) { amount = v; break; }
+                }
+            }
+
+            // 3. Tự động chọn danh mục khớp nhất từ danh sách danh mục của DB
+            const catRules = [
+                { re: /(ăn|cơm|phở|bún|bánh|tối|trưa|sáng|khuya|cà phê|cafe|trà sữa|uống|nhậu|lẩu|nướng|pizza|gà rán|đồ ăn)/i, nameMatch: /ăn|uống/i },
+                { re: /(xăng|grab|be|gojek|taxi|gửi xe|xe buýt|vé xe|sửa xe|rửa xe|di chuyển)/i, nameMatch: /di chuyển|xăng|xe/i },
+                { re: /(mua|shopee|lazada|tiktok|quần|áo|giày|siêu thị|chợ|mỹ phẩm|điện thoại)/i, nameMatch: /mua sắm|chợ/i },
+                { re: /(điện|nước|wifi|internet|nhà|phòng|trọ|hóa đơn|tiện ích|nạp thẻ|điện thoại)/i, nameMatch: /hóa đơn|tiện ích|nhà|phòng/i },
+                { re: /(thuốc|khám|bệnh|nha khoa|gym|thể thao|sức khỏe)/i, nameMatch: /sức khỏe|y tế/i },
+                { re: /(phim|rạp|game|chơi|du lịch|karaoke|giải trí|bida|net)/i, nameMatch: /giải trí|du lịch/i },
+                { re: /(sách|học|khóa học|học phí|giáo dục|vở|bút)/i, nameMatch: /giáo dục|học/i },
+                { re: /(lương|thưởng|trợ cấp|bán)/i, nameMatch: /lương|thưởng|thu nhập/i }
+            ];
+
+            let matchedCatId = null;
+            const pool = categoriesData.filter(c => !c.type || c.type === type);
+            for (const rule of catRules) {
+                if (rule.re.test(lower)) {
+                    const found = pool.find(c => rule.nameMatch.test(c.name || ''));
+                    if (found) { matchedCatId = found.id; break; }
+                }
+            }
+            if (!matchedCatId && pool.length) matchedCatId = pool[0].id;
+
+            return { type, amount, categoryId: matchedCatId, caption: text };
+        }
+
+        function playRecordedVoice() {
+            if (recordedAudioUrl) {
+                if (recordedAudioEl) { recordedAudioEl.pause(); recordedAudioEl.currentTime = 0; }
+                recordedAudioEl = new Audio(recordedAudioUrl);
+                recordedAudioEl.play().catch(() => {});
+                showToast('Đang phát lại ghi âm...');
+            } else if (voiceTranscript && 'speechSynthesis' in window) {
+                const u = new SpeechSynthesisUtterance(voiceTranscript);
+                u.lang = 'vi-VN';
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(u);
+                showToast('Đang đọc lại: ' + voiceTranscript);
+            } else {
+                showToast('Chưa có bản ghi âm để phát lại');
+            }
+        }
+
+        if (btnPlayVoiceHero) btnPlayVoiceHero.addEventListener('click', playRecordedVoice);
+
+        async function startVoiceRecording() {
+            if (isRecording) return;
+            isRecording = true;
+            voiceTranscript = '';
+            audioChunks = [];
+            if (recordedAudioUrl) { URL.revokeObjectURL(recordedAudioUrl); recordedAudioUrl = null; }
+
+            btnMic.classList.add('recording');
+            voiceRecOverlay.classList.add('show');
+            voiceRecStatus.textContent = 'Đang ghi âm...';
+            voiceLivePill.textContent = 'Hãy nói VD: "Ăn tối 50.000"';
+
+            // 1. Khởi chạy SpeechRecognition (nhận diện giọng nói tiếng Việt trực tiếp)
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (SpeechRecognition) {
+                try {
+                    activeRecognition = new SpeechRecognition();
+                    activeRecognition.lang = 'vi-VN';
+                    activeRecognition.continuous = true;
+                    activeRecognition.interimResults = true;
+                    activeRecognition.onresult = (ev) => {
+                        let full = '';
+                        for (let i = 0; i < ev.results.length; i++) {
+                            full += ev.results[i][0].transcript;
+                        }
+                        voiceTranscript = full.trim();
+                        if (voiceTranscript) voiceLivePill.textContent = voiceTranscript;
+                    };
+                    activeRecognition.onerror = () => {};
+                    activeRecognition.start();
+                } catch (_) {}
+            } else {
+                voiceLivePill.textContent = 'Trình duyệt không hỗ trợ nhận diện giọng nói';
+            }
+
+            // 2. Thu âm song song bằng MediaRecorder (để phát lại nút Play ▶ ở Ảnh 2)
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
+                    mediaRecorder.onstop = () => {
+                        if (audioChunks.length) {
+                            const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                            recordedAudioUrl = URL.createObjectURL(blob);
+                        }
+                        stream.getTracks().forEach(t => t.stop());
+                    };
+                    mediaRecorder.start();
+                } catch (_) {}
+            }
+        }
+
+        function stopVoiceRecording() {
+            if (!isRecording) return;
+            isRecording = false;
+            btnMic.classList.remove('recording');
+            voiceRecStatus.textContent = 'Đang phân tích...';
+
+            try { if (activeRecognition) activeRecognition.stop(); } catch (_) {}
+            try { if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop(); } catch (_) {}
+
+            setTimeout(() => {
+                voiceRecOverlay.classList.remove('show');
+                const finalText = voiceTranscript.trim();
+                if (!finalText) {
+                    const manual = prompt('Chưa nghe rõ lời nói. Bạn có thể nhập nhanh (VD: Ăn tối 50.000):', '');
+                    if (!manual || !manual.trim()) return;
+                    openVoiceReviewModal(manual.trim());
+                } else {
+                    openVoiceReviewModal(finalText);
+                }
+            }, 350);
+        }
+
+        function openVoiceReviewModal(text) {
+            isVoiceMode = true;
+            const parsed = parseVoiceTransaction(text);
+            setTransactionType(parsed.type);
+            if (parsed.categoryId) selectCategory.value = String(parsed.categoryId);
+            inputAmount.value = parsed.amount > 0 ? (new Intl.NumberFormat('vi-VN').format(parsed.amount) + ' đ') : '';
+            inputCaption.value = parsed.caption;
+
+            // Hiển thị khung Voice (Ảnh 2) thay vì khung ảnh chụp
+            modalThumb.style.display = 'none';
+            voiceHeroBox.classList.add('show');
+            if (btnScanBillOcr) btnScanBillOcr.style.display = 'none';
+            if (btnSavePhotoLocal) {
+                btnSavePhotoLocal.innerHTML = '<i class="fa-solid fa-play" style="margin-left:2px;"></i>';
+                btnSavePhotoLocal.title = 'Nghe lại ghi âm';
+            }
+            modalBackdrop.classList.add('show');
+            detectExactAddress(false);
+        }
+
+        // Hỗ trợ cả NHẤN GIỮ (Press & Hold) lẫn CHẠM 1 LẦN (Tap toggle) cho nút Micro
+        btnMic.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            micPressStartTs = Date.now();
+            if (!isRecording) {
+                startVoiceRecording();
+            } else {
+                stopVoiceRecording();
+            }
+        });
+
+        const handleMicRelease = () => {
+            if (!isRecording) return;
+            // Nếu người dùng nhấn giữ >= 450ms rồi thả tay -> dừng ghi âm & mở ngay màn hình nhận diện (Ảnh 2)
+            if (Date.now() - micPressStartTs >= 450) {
+                stopVoiceRecording();
+            }
+        };
+        window.addEventListener('pointerup', handleMicRelease);
+        window.addEventListener('pointercancel', handleMicRelease);
+
+        // ===== 3. SLIDE-UP MODAL, GPS ĐỊA CHỈ CHÍNH XÁC & CATEGORY LOADING =====
+        let currentLat = null;
+        let currentLng = null;
+        let currentLocationName = '';
+        let gpsLoading = false;
+
+        const inputTxDate = document.getElementById('inputTxDate');
+        const txDateLabel = document.getElementById('txDateLabel');
+        const btnLocationPill = document.getElementById('btnLocationPill');
+        const locationPillText = document.getElementById('locationPillText');
+        const locationEditRow = document.getElementById('locationEditRow');
+        const inputLocationManual = document.getElementById('inputLocationManual');
+        const btnRefreshGps = document.getElementById('btnRefreshGps');
+        const btnDoneLocation = document.getElementById('btnDoneLocation');
+        const btnClearAmount = document.getElementById('btnClearAmount');
+        const btnSavePhotoLocal = document.getElementById('btnSavePhotoLocal');
+
+        function todayIso() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        if (inputTxDate) {
+            inputTxDate.value = todayIso();
+            inputTxDate.max = todayIso();
+            inputTxDate.addEventListener('change', () => {
+                const v = inputTxDate.value;
+                if (!v || v === todayIso()) {
+                    txDateLabel.textContent = 'Hôm nay';
+                } else {
+                    const p = v.split('-');
+                    txDateLabel.textContent = `${parseInt(p[2], 10)}/${parseInt(p[1], 10)}/${p[0]}`;
+                }
+            });
+        }
+
+        if (btnClearAmount) {
+            btnClearAmount.addEventListener('click', () => {
+                inputAmount.value = '';
+                inputAmount.focus();
+            });
+        }
+
+        if (btnSavePhotoLocal) {
+            btnSavePhotoLocal.addEventListener('click', () => {
+                if (isVoiceMode) {
+                    playRecordedVoice();
+                    return;
+                }
+                if (!modalThumb.src) return;
+                const a = document.createElement('a');
+                a.href = modalThumb.src;
+                a.download = 'cashmanager_' + Date.now() + '.jpg';
+                a.click();
+            });
+        }
+
+        function formatExactAddress(addr, displayName) {
+            if (addr) {
+                const house = addr.house_number || '';
+                const road = addr.road || addr.pedestrian || addr.footway || addr.residential || addr.alley || '';
+                const quarter = addr.quarter || addr.neighbourhood || addr.hamlet || '';
+                const suburb = addr.suburb || addr.village || addr.town || addr.city_district || '';
+                const line1 = [house, road].filter(Boolean).join(' ').trim();
+                if (line1) return line1;
+                const line2 = [quarter, suburb].filter(Boolean).join(', ').trim();
+                if (line2) return line2;
+            }
+            if (displayName) {
+                return displayName.split(',').slice(0, 2).join(',').trim();
+            }
+            return '';
+        }
+
+        async function reverseGeocodeExact(lat, lng) {
+            // 1. Ưu tiên OpenStreetMap Nominatim (trả chính xác số nhà, hẻm, tên đường ở Việt Nam)
+            try {
+                const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=vi`);
+                if (r.ok) {
+                    const j = await r.json();
+                    const nice = formatExactAddress(j.address, j.display_name);
+                    if (nice) return nice;
+                }
+            } catch (_) {}
+
+            // 2. Dự phòng BigDataCloud (không bị rate-limit)
+            try {
+                const r2 = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=vi`);
+                if (r2.ok) {
+                    const j2 = await r2.json();
+                    const parts = [j2.locality, j2.city || j2.principalSubdivision].filter(Boolean);
+                    if (parts.length) return parts.join(', ');
+                }
+            } catch (_) {}
+
+            return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        }
+
+        function detectExactAddress(force = false) {
+            if (gpsLoading && !force) return;
+            if (!force && currentLocationName) {
+                locationPillText.textContent = currentLocationName;
+                return;
+            }
+            if (!navigator.geolocation) {
+                locationPillText.textContent = 'Thêm địa chỉ (bấm để nhập)';
+                return;
+            }
+            gpsLoading = true;
+            locationPillText.textContent = 'Đang định vị chính xác...';
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    currentLat = pos.coords.latitude;
+                    currentLng = pos.coords.longitude;
+                    const addr = await reverseGeocodeExact(currentLat, currentLng);
+                    currentLocationName = addr || `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+                    locationPillText.textContent = currentLocationName;
+                    if (inputLocationManual) inputLocationManual.value = currentLocationName;
+                    gpsLoading = false;
+                },
+                () => {
+                    gpsLoading = false;
+                    if (!currentLocationName) {
+                        locationPillText.textContent = 'Bấm để thêm địa chỉ';
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+            );
+        }
+
+        if (btnLocationPill) {
+            btnLocationPill.addEventListener('click', () => {
+                if (inputLocationManual) inputLocationManual.value = currentLocationName;
+                locationEditRow.classList.toggle('show');
+                if (locationEditRow.classList.contains('show')) {
+                    inputLocationManual.focus();
+                }
+            });
+        }
+        if (btnRefreshGps) {
+            btnRefreshGps.addEventListener('click', () => {
+                detectExactAddress(true);
+            });
+        }
+        async function forwardGeocodeExact(query) {
+            if (!query) return null;
+            try {
+                const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&q=${encodeURIComponent(query)}`);
+                if (r.ok) {
+                    const arr = await r.json();
+                    if (arr && arr[0]) {
+                        return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
+                    }
+                }
+            } catch (_) {}
+            return null;
+        }
+
+        if (btnDoneLocation) {
+            btnDoneLocation.addEventListener('click', async () => {
+                const v = (inputLocationManual.value || '').trim();
+                currentLocationName = v;
+                locationPillText.textContent = v || 'Bấm để thêm địa chỉ';
+                locationEditRow.classList.remove('show');
+                if (v) {
+                    const geo = await forwardGeocodeExact(v);
+                    if (geo) {
+                        currentLat = geo.lat;
+                        currentLng = geo.lng;
+                        showToast('Đã ghim tọa độ cho địa chỉ vừa nhập!');
+                    }
+                }
+            });
+        }
+
+        // ===== QUÉT TỔNG TIỀN HÓA ĐƠN (OCR TRỰC TIẾP TRÊN TRÌNH DUYỆT) =====
+        const btnScanBillOcr = document.getElementById('btnScanBillOcr');
+        const scanBillText = document.getElementById('scanBillText');
+        let isScanningBill = false;
+
+        function extractBillTotalFromText(rawText) {
+            const text = String(rawText || '');
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+            const parseMoneyTokens = (str) => {
+                // Bắt các chuỗi số tiền chuẩn VN: 1.788.727 | 1,626,115 | 250.000 | 85000
+                const matches = str.match(/\b\d{1,3}(?:[.,\s]\d{3})+\b|\b\d{4,9}\b/g) || [];
+                return matches
+                    .map(s => parseInt(s.replace(/[^\d]/g, ''), 10))
+                    .filter(n => n >= 1000 && n <= 500000000);
+            };
+
+            // 1. Ưu tiên dòng chứa từ khóa tổng tiền thanh toán
+            const totalRegex = /(tổng\s*tiền|tổng\s*cộng|tổng\s*thanh\s*toán|thành\s*tiền|phải\s*trả|tiền\s*điện\s*tt|grand\s*total|total\s*amount|total)/i;
+            let bestPriority = 0;
+            for (let i = 0; i < lines.length; i++) {
+                if (totalRegex.test(lines[i])) {
+                    // Kiểm tra số trên chính dòng đó và dòng ngay kế tiếp
+                    const nums = [
+                        ...parseMoneyTokens(lines[i]),
+                        ...(lines[i + 1] ? parseMoneyTokens(lines[i + 1]) : [])
+                    ];
+                    if (nums.length) {
+                        const maxLine = Math.max(...nums);
+                        if (maxLine > bestPriority) bestPriority = maxLine;
+                    }
+                }
+            }
+            if (bestPriority > 0) return bestPriority;
+
+            // 2. Dự phòng: lấy số tiền lớn nhất hợp lệ trên toàn hóa đơn (thường là tổng bill)
+            const allNums = parseMoneyTokens(text);
+            return allNums.length ? Math.max(...allNums) : 0;
+        }
+
+        function guessBillMeta(rawText) {
+            const low = String(rawText || '').toLowerCase();
+            if (/(evn|tiền điện|điện năng|tiền nước|internet|wifi|cước)/i.test(low)) {
+                return { catRe: /hóa đơn|tiện ích|nhà/i, note: 'Hóa đơn tiền điện / tiện ích' };
+            }
+            if (/(cafe|cà phê|coffee|highlands|phúc long|trà sữa|bún|phở|cơm|nhà hàng|quán ăn|pizza)/i.test(low)) {
+                return { catRe: /ăn|uống/i, note: 'Hóa đơn ăn uống' };
+            }
+            if (/(winmart|coopmart|bách hóa|circle k|gs25|siêu thị|shopee|lazada|siêu thi)/i.test(low)) {
+                return { catRe: /mua sắm|chợ/i, note: 'Hóa đơn mua sắm' };
+            }
+            if (/(petrolimex|xăng|dầu|grab|taxi)/i.test(low)) {
+                return { catRe: /di chuyển|xăng|xe/i, note: 'Hóa đơn di chuyển' };
+            }
+            if (/(nhà thuốc|pharmacity|long châu|bệnh viện|khám)/i.test(low)) {
+                return { catRe: /sức khỏe|y tế/i, note: 'Hóa đơn y tế' };
+            }
+            return { catRe: null, note: '' };
+        }
+
+        async function scanBillAmountFromImage(imgSrc, autoTriggered = false) {
+            if (!imgSrc || isVoiceMode || isScanningBill) return;
+            if (typeof Tesseract === 'undefined') {
+                if (!autoTriggered) showToast('Đang tải bộ quét hóa đơn, vui lòng bấm lại sau 2 giây...');
+                return;
+            }
+            isScanningBill = true;
+            if (btnScanBillOcr) btnScanBillOcr.disabled = true;
+            if (scanBillText) scanBillText.textContent = 'Đang quét bill...';
+
+            try {
+                const result = await Tesseract.recognize(imgSrc, 'vie+eng', {
+                    logger: m => {
+                        if (m.status === 'recognizing text' && scanBillText) {
+                            scanBillText.textContent = `Đang quét ${Math.round((m.progress || 0) * 100)}%...`;
+                        }
+                    }
+                });
+                const text = (result && result.data && result.data.text) ? result.data.text : '';
+                const total = extractBillTotalFromText(text);
+                if (total > 0) {
+                    // Chỉ điền nếu user chưa tự gõ số tiền (khi auto) hoặc luôn điền khi user bấm nút
+                    if (!autoTriggered || !inputAmount.value.replace(/\D/g, '')) {
+                        inputAmount.value = new Intl.NumberFormat('vi-VN').format(total) + ' đ';
+                    }
+                    const meta = guessBillMeta(text);
+                    if (meta.catRe) {
+                        const pool = categoriesData.filter(c => !c.type || c.type === 'expense');
+                        const found = pool.find(c => meta.catRe.test(c.name || ''));
+                        if (found) selectCategory.value = String(found.id);
+                    }
+                    if (meta.note && !inputCaption.value.trim()) {
+                        inputCaption.value = meta.note;
+                    }
+                    showToast('✨ Đã quét tổng bill: ' + new Intl.NumberFormat('vi-VN').format(total) + ' đ');
+                    if (scanBillText) scanBillText.textContent = 'Đã quét: ' + new Intl.NumberFormat('vi-VN').format(total) + 'đ';
+                } else {
+                    if (!autoTriggered) showToast('Không đọc rõ tổng tiền trên bill, bạn hãy nhập tay nhé');
+                    if (scanBillText) scanBillText.textContent = 'Quét lại bill';
+                }
+            } catch (err) {
+                if (!autoTriggered) showToast('Chưa quét được hóa đơn, bạn nhập số tiền thủ công nhé');
+                if (scanBillText) scanBillText.textContent = 'Quét tổng bill';
+            } finally {
+                isScanningBill = false;
+                if (btnScanBillOcr) btnScanBillOcr.disabled = false;
+            }
+        }
+
+        if (btnScanBillOcr) {
+            btnScanBillOcr.addEventListener('click', () => {
+                if (modalThumb && modalThumb.src) scanBillAmountFromImage(modalThumb.src, false);
+            });
+        }
+
+        function openSlideModal(imgSrc) {
+            isVoiceMode = false;
+            modalThumb.style.display = 'block';
+            modalThumb.src = imgSrc;
+            if (voiceHeroBox) voiceHeroBox.classList.remove('show');
+            if (btnScanBillOcr) btnScanBillOcr.style.display = 'inline-flex';
+            if (scanBillText) scanBillText.textContent = 'Quét tổng bill';
+            if (btnSavePhotoLocal) {
+                btnSavePhotoLocal.innerHTML = '<i class="fa-solid fa-download"></i>';
+                btnSavePhotoLocal.title = 'Tải ảnh về máy';
+            }
+            modalBackdrop.classList.add('show');
+            detectExactAddress(false);
+            // Tự động quét tổng tiền hóa đơn ngầm ngay khi mở ảnh
+            setTimeout(() => scanBillAmountFromImage(imgSrc, true), 350);
+            setTimeout(() => inputAmount.focus(), 250);
+        }
+
+        function closeSlideModal() {
+            modalBackdrop.classList.remove('show');
+            if (locationEditRow) locationEditRow.classList.remove('show');
+        }
+
+        btnCloseModal.addEventListener('click', closeSlideModal);
+        modalBackdrop.addEventListener('click', (e) => {
+            if (e.target === modalBackdrop) closeSlideModal();
+        });
+
+        // Format tiền tệ khi gõ
+        inputAmount.addEventListener('input', (e) => {
+            let val = e.target.value.replace(/\D/g, '');
+            if (!val) {
+                e.target.value = '';
+                return;
+            }
+            e.target.value = new Intl.NumberFormat('vi-VN').format(Number(val)) + ' đ';
+        });
+
+        // Chip Thu nhập / Chi tiêu
+        chipExpense.addEventListener('click', () => setTransactionType('expense'));
+        chipIncome.addEventListener('click', () => setTransactionType('income'));
+
+        function setTransactionType(type) {
+            selectedType = type;
+            if (type === 'expense') {
+                chipExpense.className = 'type-chip active-expense';
+                chipIncome.className = 'type-chip';
+            } else {
+                chipExpense.className = 'type-chip';
+                chipIncome.className = 'type-chip active-income';
+            }
+            renderCategoryOptions();
+        }
+
+        // Tải danh mục từ API
+        async function loadCategories() {
+            try {
+                const res = await fetch('../api/category/list.php', { credentials: 'include' });
+                const json = await res.json();
+                if (json.success && Array.isArray(json.data)) {
+                    categoriesData = json.data;
+                } else if (Array.isArray(json)) {
+                    categoriesData = json;
+                }
+            } catch (_) {
+                categoriesData = [
+                    { id: 1, name: 'Ăn uống', type: 'expense' },
+                    { id: 2, name: 'Mua sắm', type: 'expense' },
+                    { id: 3, name: 'Di chuyển', type: 'expense' },
+                    { id: 4, name: 'Lương', type: 'income' },
+                    { id: 5, name: 'Khác', type: 'expense' }
+                ];
+            }
+            renderCategoryOptions();
+        }
+
+        function renderCategoryOptions() {
+            const filtered = categoriesData.filter(c => !c.type || c.type === selectedType);
+            selectCategory.innerHTML = filtered.map(c => `
+                <option value="${c.id}">${c.name}</option>
+            `).join('');
+            if (filtered.length === 0) {
+                selectCategory.innerHTML = '<option value="1">Mặc định</option>';
+            }
+        }
+
+        // Gửi Form Đăng Bài Lên Feed (kèm địa chỉ GPS chính xác)
+        transactionForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const rawAmount = inputAmount.value.replace(/\D/g, '');
+            if (!rawAmount || Number(rawAmount) <= 0) {
+                showToast('Vui lòng nhập số tiền hợp lệ');
+                inputAmount.focus();
+                return;
+            }
+
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+
+            try {
+                // Nếu người dùng nhập tay địa chỉ nhưng chưa có tọa độ -> tự động dịch ra tọa độ để ghim lên bản đồ
+                if (currentLocationName && (currentLat === null || currentLng === null)) {
+                    const geo = await forwardGeocodeExact(currentLocationName);
+                    if (geo) {
+                        currentLat = geo.lat;
+                        currentLng = geo.lng;
+                    }
+                }
+
+                // Nếu đang ở chế độ GHI ÂM (không cần ảnh) -> lưu thẳng giao dịch rồi mở Lịch (Ảnh mẫu 3)
+                if (isVoiceMode || !capturedBlob) {
+                    const txPayload = {
+                        type: selectedType,
+                        amount: Number(rawAmount),
+                        category_id: Number(selectCategory.value || 1),
+                        transaction_date: (inputTxDate && inputTxDate.value) ? inputTxDate.value : todayIso(),
+                        payment_method: 'Tiền mặt',
+                        note: inputCaption.value.trim(),
+                        latitude: currentLat,
+                        longitude: currentLng,
+                        location_name: currentLocationName || ''
+                    };
+                    const res = await fetch('../api/transaction/add.php', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(txPayload)
+                    });
+                    const json = await res.json();
+                    if (json.success) {
+                        showToast('Đã lưu giao dịch! Đang mở Lịch...');
+                        setTimeout(() => { window.location.href = 'calendar.html'; }, 650);
+                    } else {
+                        showToast(json.message || 'Lưu thất bại, vui lòng thử lại');
+                        btnSubmit.disabled = false;
+                        btnSubmit.innerHTML = '<i class="fa-solid fa-check"></i> Lưu';
+                    }
+                    return;
+                }
+
+                const fd = new FormData();
+                fd.append('image', capturedBlob, 'photo_' + Date.now() + '.jpg');
+                fd.append('type', selectedType);
+                fd.append('amount', rawAmount);
+                fd.append('category_id', selectCategory.value || '1');
+                fd.append('caption', inputCaption.value.trim());
+                fd.append('transaction_date', (inputTxDate && inputTxDate.value) ? inputTxDate.value : todayIso());
+                if (currentLat !== null && currentLng !== null) {
+                    fd.append('latitude', String(currentLat));
+                    fd.append('longitude', String(currentLng));
+                }
+                if (currentLocationName) {
+                    fd.append('location_name', currentLocationName);
+                }
+                fd.append('is_public', '1');
+                fd.append('save_transaction', '1');
+
+                const res = await fetch('../api/posts/create.php', {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: fd
+                });
+
+                const json = await res.json();
+                if (json.success) {
+                    showToast('Lưu thành công! Đang chuyển đến Feed...');
+                    setTimeout(() => {
+                        window.location.href = 'feed.html';
+                    }, 800);
+                } else {
+                    showToast(json.message || 'Đăng thất bại, vui lòng thử lại');
+                    btnSubmit.disabled = false;
+                    btnSubmit.innerHTML = '<i class="fa-solid fa-check"></i> Lưu';
+                }
+            } catch (err) {
+                showToast('Lỗi mạng: ' + err.message);
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = '<i class="fa-solid fa-check"></i> Lưu';
+            }
+        });
+
+        // Khởi động (tự động xin GPS sớm để khi chụp xong có địa chỉ ngay lập tức)
+        loadCategories();
+        detectExactAddress(false);
+        startCamera();
+
+        // Dọn dẹp
+        window.addEventListener('beforeunload', stopCamera);
+        window.addEventListener('pagehide', stopCamera);
+
+    })();
+    </script>
+</body>
+</html>

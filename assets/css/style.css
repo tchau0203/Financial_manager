@@ -753,13 +753,149 @@ body {
 }
 
 /* =========================================================
+   DASHBOARD AI FINANCIAL ASSISTANT CARD & EVALUATION
+   ========================================================= */
+.ai-box {
+    margin-bottom: 1.5rem;
+    background: #ffffff;
+    border-radius: var(--radius-card);
+    padding: 1.25rem 1.75rem;
+    box-shadow: var(--shadow-card);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    transition: all 0.25s ease;
+}
+.ai-box:hover {
+    box-shadow: var(--shadow-hover);
+}
+.ai-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+.ai-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.ai-title-wrap h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-heading);
+}
+.ai-badge {
+    font-size: 0.75rem;
+    background: #eff6ff;
+    color: #2563eb;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    border: 1px solid #dbeafe;
+}
+.ai-head-actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+.ai-btn {
+    padding: 0.55rem 1.15rem;
+    border: 0;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+}
+.ai-btn:hover {
+    background: #e2e8f0;
+}
+.ai-btn.primary {
+    background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+.ai-btn.primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(99, 102, 241, 0.45);
+}
+.ai-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+#aiResult:not(:empty) {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px dashed #e2e8f0;
+    animation: fadeIn 0.3s ease;
+}
+.ai-review {
+    display: flex;
+    gap: 1.25rem;
+    align-items: flex-start;
+}
+.ai-grade {
+    flex-shrink: 0;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 2.2rem;
+    font-weight: 800;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+    animation: aiPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.ai-grade.A { background: linear-gradient(135deg, #10b981, #059669); }
+.ai-grade.B { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+.ai-grade.C { background: linear-gradient(135deg, #f59e0b, #d97706); }
+.ai-grade.D { background: linear-gradient(135deg, #ef4444, #dc2626); }
+@keyframes aiPop {
+    0% { transform: scale(0) rotate(-120deg); }
+    100% { transform: scale(1) rotate(0); }
+}
+.ai-text {
+    line-height: 1.65;
+    color: #334155;
+    font-size: 0.95rem;
+    white-space: pre-line;
+}
+.ai-text.typing::after {
+    content: "▍";
+    color: #6366f1;
+    animation: aiBlink 0.8s steps(1) infinite;
+}
+@keyframes aiBlink { 50% { opacity: 0; } }
+.ai-tips {
+    margin-top: 0.75rem;
+    padding-left: 1.25rem;
+    line-height: 1.6;
+    color: #475569;
+}
+@media (max-width: 600px) {
+    .ai-review {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+}
+
+/* =========================================================
    FLOATING AI ASSISTANT CHATBOT WIDGET
    ========================================================= */
 .ai-fab {
     position: fixed;
     right: 24px;
     bottom: 24px;
-    z-index: 9999;
+    z-index: 999999;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -815,6 +951,14 @@ body {
 
 .ai-chat-widget.collapsed {
     display: none !important;
+}
+
+.ai-chat-widget.open,
+.ai-chat-widget:not(.collapsed) {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    z-index: 999999 !important;
 }
 
 .ai-widget-header {
