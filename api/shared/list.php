@@ -33,11 +33,22 @@ if ($spaceId) {
 }
 
 $st = $pdo->prepare('
-    SELECT s.id, s.name, m.role, s.created_at,
+    SELECT s.id, s.name, m.role, s.invite_code, s.created_at,
            (SELECT COUNT(*) FROM shared_members WHERE space_id = s.id) AS member_count,
            COALESCE((SELECT SUM(amount) FROM shared_transactions WHERE space_id = s.id AND type = "income"), 0) AS total_income,
            COALESCE((SELECT SUM(amount) FROM shared_transactions WHERE space_id = s.id AND type = "expense"), 0) AS total_expense
     FROM shared_spaces s JOIN shared_members m ON m.space_id = s.id AND m.user_id = ?
     ORDER BY s.created_at DESC');
 $st->execute([$userId]);
-jsonResponse(['success' => true, 'data' => $st->fetchAll()]);
+$spaces = $st->fetchAll();
+
+foreach ($spaces as &$sp) {
+    if (empty($sp['invite_code'])) {
+        $newCode = strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+        $pdo->prepare('UPDATE shared_spaces SET invite_code = ? WHERE id = ?')->execute([$newCode, $sp['id']]);
+        $sp['invite_code'] = $newCode;
+    }
+}
+unset($sp);
+
+jsonResponse(['success' => true, 'data' => $spaces]);

@@ -84,18 +84,33 @@ $countStmt = $pdo->prepare("SELECT COUNT(*) FROM transactions t JOIN categories 
 $countStmt->execute($params);
 $totalRecords = (int)$countStmt->fetchColumn();
 
-$listStmt = $pdo->prepare(
-    "SELECT t.id, t.type, t.category_id, t.amount, t.transaction_date, t.payment_method, t.note,
-            t.latitude, t.longitude, t.location_name,
-            c.name AS category_name, c.icon, c.color
-     FROM transactions t
-     JOIN categories c ON c.id = t.category_id
-     WHERE $where
-     ORDER BY t.transaction_date DESC, t.id DESC
-     LIMIT $limit OFFSET $offset"
-);
-$listStmt->execute($params);
-$transactions = $listStmt->fetchAll();
+try {
+    $listStmt = $pdo->prepare(
+        "SELECT t.id, t.type, t.category_id, t.amount, t.transaction_date, t.payment_method, t.note,
+                t.latitude, t.longitude, t.location_name,
+                c.name AS category_name, c.icon, c.color
+         FROM transactions t
+         JOIN categories c ON c.id = t.category_id
+         WHERE $where
+         ORDER BY t.transaction_date DESC, t.id DESC
+         LIMIT $limit OFFSET $offset"
+    );
+    $listStmt->execute($params);
+    $transactions = $listStmt->fetchAll();
+} catch (Throwable $e) {
+    // Fallback cho DB chưa có cột latitude/longitude/location_name
+    $listStmt = $pdo->prepare(
+        "SELECT t.id, t.type, t.category_id, t.amount, t.transaction_date, t.payment_method, t.note,
+                c.name AS category_name, c.icon, c.color
+         FROM transactions t
+         JOIN categories c ON c.id = t.category_id
+         WHERE $where
+         ORDER BY t.transaction_date DESC, t.id DESC
+         LIMIT $limit OFFSET $offset"
+    );
+    $listStmt->execute($params);
+    $transactions = $listStmt->fetchAll();
+}
 
 $totalsStmt = $pdo->prepare(
     "SELECT

@@ -1,11 +1,10 @@
 <?php
 // GET  /api/shared/settlement.php?space_id=1
-//      -> tính số dư ròng từng thành viên, đề xuất danh sách chuyển khoản tối giản (Debt Simplification)
-//         + lịch sử các khoản đã thanh toán.
-// POST /api/shared/settlement.php {settlement_id}  -> xác nhận "Đã thanh toán" một khoản nợ
-//
-// Quy tắc: chi tiêu (type = expense) của quỹ được chia đều cho tất cả thành viên hiện tại.
-// Các khoản đã settled được trừ vào số dư trước khi tính, nên danh sách pending luôn phản ánh phần còn nợ.
+//      -> tính số dư ròng từng thành viên (hỗ trợ cả chia đều lẫn chia tùy chỉnh),
+//         đề xuất danh sách chuyển khoản tối giản (Debt Simplification) + công nợ tạo thủ công + lịch sử đã thanh toán.
+// POST /api/shared/settlement.php
+//      - {action: 'create', space_id, from_user_id, to_user_id, amount, note} -> tạo công nợ thủ công
+//      - {settlement_id | id} -> xác nhận "Đã thanh toán" một khoản nợ
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
@@ -27,10 +26,44 @@ function isSpaceMember(PDO $pdo, int $spaceId, int $userId): bool {
     return (bool)$st->fetch();
 }
 
-// ---------- POST: xác nhận đã thanh toán ----------
+// ---------- POST: tạo công nợ thủ công HOẶC xác nhận đã thanh toán ----------
 if ($method === 'POST') {
     $data = getJsonInput();
-    $settlementId = filter_var($data['settlement_id'] ?? null, FILTER_VALIDATE_INT);
+    $action = (string)($data['action'] ?? 'confirm');
+
+    // 1. Tạo công nợ thủ công
+    if ($action === 'create') {
+        $spaceId = filter_var($data['space_id'] ?? null, FILTER_VALIDATE_INT);
+        $fromId  = filter_var($data['from_user_id'] ?? null, FILTER_VALIDATE_INT);
+        $toId    = filter_var($data['to_user_id'] ?? null, FILTER_VALIDATE_INT);
+        $amount  = $data['amount'] ?? null;
+        $note    = trim((string)($data['note'] ?? ''));
+
+        if (!$spaceId || !$fromId || !$toId || !is_numeric($amount) || (float)$amount <= 0) {
+            jsonResponse(['success' => false, 'message' => 'Vui lòng nhập đầy đủ người trả, người nhận và số tiền > 0'], 400);
+        }
+        if ($fromId === $toId) {
+            jsonResponse(['success' => false, 'message' => 'Người trả và người nhận không được trùng nhau'], 400);
+        }
+        if (!isSpaceMember($pdo, $spaceId, $userId)) {
+            jsonResponse(['success' => false, 'message' => 'Bạn không thuộc quỹ này'], 403);
+        }
+        if (!isSpaceMember($pdo, $spaceId, $fromId) || !isSpaceMember($pdo, $spaceId, $toId)) {
+            jsonResponse(['success' => false, 'message' => 'Thành viên được chọn không thuộc quỹ này'], 400);
+        }
+
+        $noteSaved = '[MANUAL] ' . ($note !== '' ? mb_substr($note, 0, 180) : 'Công nợ quỹ chung');
+        $ins = $pdo->prepare("INSERT INTO shared_settlements (space_id, from_user_id, to_user_id, amount, status, note) VALUES (?, ?, ?, ?, 'pending', ?)");
+        $ins->execute([$spaceId, $fromId, $toId, round((float)$amount), $noteSaved]);
+        jsonResponse([
+            'success' => true,
+            'message' => 'Đã tạo khoản công nợ thành công',
+            'data'    => ['id' => (int)$pdo->lastInsertId(), 'status' => 'pending']
+        ], 201);
+    }
+
+    // 2. Xác nhận đã thanh toán (chấp nhận cả settlement_id và id)
+    $settlementId = filter_var($data['settlement_id'] ?? $data['id'] ?? null, FILTER_VALIDATE_INT);
     if (!$settlementId) {
         jsonResponse(['success' => false, 'message' => 'Thiếu settlement_id'], 400);
     }
@@ -44,7 +77,6 @@ if ($method === 'POST') {
     if (!isSpaceMember($pdo, (int)$row['space_id'], $userId)) {
         jsonResponse(['success' => false, 'message' => 'Bạn không thuộc quỹ này'], 403);
     }
-    // Chỉ người trả hoặc người nhận tiền mới được xác nhận
     if ($userId !== (int)$row['from_user_id'] && $userId !== (int)$row['to_user_id']) {
         jsonResponse(['success' => false, 'message' => 'Chỉ người trả hoặc người nhận mới được xác nhận khoản này'], 403);
     }
@@ -68,7 +100,6 @@ if (!isSpaceMember($pdo, $spaceId, $userId)) {
 
 try {
     $pdo->beginTransaction();
-    // Khóa dòng quỹ để 2 người mở cùng lúc không sinh trùng danh sách pending
     $pdo->prepare('SELECT id FROM shared_spaces WHERE id = ? FOR UPDATE')->execute([$spaceId]);
 
     // Thành viên
@@ -81,32 +112,73 @@ try {
     }
     $count = count($members);
 
-    // Tổng đã chi của từng thành viên
-    $st = $pdo->prepare("SELECT user_id, SUM(amount) AS total FROM shared_transactions WHERE space_id = ? AND type = 'expense' GROUP BY user_id");
-    $st->execute([$spaceId]);
+    // Đọc toàn bộ giao dịch chi tiêu của quỹ
+    $stTx = $pdo->prepare("SELECT id, user_id, amount FROM shared_transactions WHERE space_id = ? AND type = 'expense'");
+    $stTx->execute([$spaceId]);
+    $expRows = $stTx->fetchAll();
+
+    // Đọc chia tiền tùy chỉnh nếu bảng tồn tại
+    $splitsByTx = [];
+    try {
+        $stSp = $pdo->prepare('SELECT transaction_id, user_id, amount FROM shared_transaction_splits WHERE space_id = ?');
+        $stSp->execute([$spaceId]);
+        foreach ($stSp->fetchAll() as $sp) {
+            $splitsByTx[(int)$sp['transaction_id']][] = [
+                'user_id' => (int)$sp['user_id'],
+                'amount'  => (float)$sp['amount']
+            ];
+        }
+    } catch (Throwable $e) {}
+
     $paid = [];
-    foreach ($st->fetchAll() as $r) {
-        $paid[(int)$r['user_id']] = (float)$r['total'];
+    $owed = [];
+    foreach ($members as $id => $_) {
+        $paid[$id] = 0.0;
+        $owed[$id] = 0.0;
     }
-    $totalExpense = array_sum($paid);
+
+    $totalExpense = 0.0;
+    foreach ($expRows as $tx) {
+        $tid = (int)$tx['id'];
+        $uid = (int)$tx['user_id'];
+        $amt = (float)$tx['amount'];
+        $totalExpense += $amt;
+        if (isset($paid[$uid])) $paid[$uid] += $amt;
+
+        if (!empty($splitsByTx[$tid])) {
+            foreach ($splitsByTx[$tid] as $sp) {
+                if (isset($owed[$sp['user_id']])) {
+                    $owed[$sp['user_id']] += $sp['amount'];
+                }
+            }
+        } elseif ($count > 0) {
+            $part = $amt / $count;
+            foreach ($members as $id => $_) {
+                $owed[$id] += $part;
+            }
+        }
+    }
+
     $share = $count > 0 ? $totalExpense / $count : 0;
 
-    // Số dư ròng = đã chi - phần phải chịu (dương: được nhận lại, âm: phải trả thêm)
+    // Số dư ròng = đã chi - phần phải chịu
     $net = [];
     foreach ($members as $id => $_) {
-        $net[$id] = ($paid[$id] ?? 0) - $share;
+        $net[$id] = $paid[$id] - $owed[$id];
     }
 
-    // Trừ các khoản đã thanh toán xong
-    $st = $pdo->prepare("SELECT from_user_id, to_user_id, amount FROM shared_settlements WHERE space_id = ? AND status = 'settled'");
+    // Trừ các khoản đã thanh toán xong (tự động)
+    $st = $pdo->prepare("SELECT from_user_id, to_user_id, amount, note FROM shared_settlements WHERE space_id = ? AND status = 'settled'");
     $st->execute([$spaceId]);
     foreach ($st->fetchAll() as $s) {
+        // Chỉ trừ vào cân đối tự động nếu không phải công nợ thủ công riêng
+        if (strpos((string)($s['note'] ?? ''), '[MANUAL]') === 0) continue;
         $f = (int)$s['from_user_id']; $t = (int)$s['to_user_id'];
         if (isset($net[$f])) $net[$f] += (float)$s['amount'];
         if (isset($net[$t])) $net[$t] -= (float)$s['amount'];
     }
 
-    // Tối giản dòng tiền: ghép người nợ nhiều nhất với người được nhận nhiều nhất
+    // Tối giản dòng tiền
     $debtors = []; $creditors = [];
     foreach ($net as $id => $v) {
         if ($v < -1) $debtors[] = ['id' => $id, 'amt' => -$v];
@@ -129,8 +201,8 @@ try {
         if ($creditors[$j]['amt'] < 1) $j++;
     }
 
-    // Đồng bộ danh sách pending vào DB (xóa pending cũ, ghi pending mới)
-    $pdo->prepare("DELETE FROM shared_settlements WHERE space_id = ? AND status = 'pending'")->execute([$spaceId]);
+    // Đồng bộ danh sách pending tự động vào DB (GIỮ NGUYÊN các khoản tạo thủ công có [MANUAL])
+    $pdo->prepare("DELETE FROM shared_settlements WHERE space_id = ? AND status = 'pending' AND (note IS NULL OR note NOT LIKE '[MANUAL]%')")->execute([$spaceId]);
     $ins = $pdo->prepare("INSERT INTO shared_settlements (space_id, from_user_id, to_user_id, amount, status, note) VALUES (?, ?, ?, ?, 'pending', ?)");
     foreach ($transfers as $t) {
         $ins->execute([$spaceId, $t['from'], $t['to'], $t['amount'], 'Quyet toan quy chung']);
@@ -138,8 +210,9 @@ try {
 
     // Đọc lại (có id) kèm tên + thông tin ngân hàng người nhận
     $st = $pdo->prepare("
-        SELECT s.id, s.from_user_id, s.to_user_id, s.amount, s.status, s.created_at, s.settled_at,
-               uf.full_name AS from_user_name, ut.full_name AS to_user_name,
+        SELECT s.id, s.from_user_id, s.to_user_id, s.amount, s.status, s.note, s.created_at, s.settled_at,
+               uf.full_name AS from_user_name, uf.username AS from_username,
+               ut.full_name AS to_user_name, ut.username AS to_username,
                ut.bank_code AS to_bank_code, ut.bank_account AS to_bank_account, ut.bank_account_name AS to_bank_account_name
         FROM shared_settlements s
         JOIN users uf ON uf.id = s.from_user_id
@@ -158,7 +231,11 @@ foreach ($all as $r) {
     $r['id'] = (int)$r['id'];
     $r['from_user_id'] = (int)$r['from_user_id'];
     $r['to_user_id'] = (int)$r['to_user_id'];
+    $r['from_user_name'] = $r['from_user_name'] ?: $r['from_username'];
+    $r['to_user_name'] = $r['to_user_name'] ?: $r['to_username'];
     $r['amount'] = (float)$r['amount'];
+    $r['is_manual'] = strpos((string)($r['note'] ?? ''), '[MANUAL]') === 0;
+    $r['display_note'] = trim(preg_replace('/^\[MANUAL\]\s*/', '', (string)($r['note'] ?? '')));
     $r['has_bank_info'] = !empty($r['to_bank_code']) && !empty($r['to_bank_account']);
     if ($r['status'] === 'pending') $pending[] = $r; else $settled[] = $r;
 }
@@ -169,6 +246,7 @@ foreach ($members as $id => $m) {
         'user_id'   => $id,
         'user_name' => $m['full_name'] ?: $m['username'],
         'paid'      => round($paid[$id] ?? 0),
+        'owed'      => round($owed[$id] ?? 0),
         'balance'   => round($net[$id]),
     ];
 }
@@ -183,6 +261,7 @@ jsonResponse([
         'balances'            => $balances,
         'pending'             => $pending,
         'settled'             => $settled,
+        'debts'               => array_merge($pending, $settled),
         'is_all_settled'      => count($pending) === 0,
     ],
 ]);

@@ -70,6 +70,182 @@ if (!function_exists('formatMoneyVND')) {
     }
 }
 
+// 4.5. Nếu có tham số câu hỏi (q / question) -> Trả lời trực tiếp cho Chatbot AI (tránh lỗi 403 Forbidden của InfinityFree với tên file chat.php)
+$qaQuestion = trim((string)($_GET['q'] ?? $_POST['q'] ?? $_GET['question'] ?? $_POST['question'] ?? ''));
+if ($qaQuestion !== '') {
+    try {
+        $txStmt = $pdo->prepare("
+            SELECT t.id, t.type, t.amount, t.transaction_date, c.name AS category_name, t.note
+            FROM transactions t
+            LEFT JOIN categories c ON c.id = t.category_id
+            WHERE t.user_id = ?
+            ORDER BY t.transaction_date DESC, t.id DESC
+            LIMIT 50
+        ");
+        $txStmt->execute([$userId]);
+        $allTransactions = $txStmt->fetchAll();
+
+        $incomes = [];
+        $expenses = [];
+        foreach ($allTransactions as $t) {
+            $amt = (float)$t['amount'];
+            $item = [
+                'id'       => (int)$t['id'],
+                'type'     => $t['type'],
+                'amount'   => $amt,
+                'date'     => $t['transaction_date'],
+                'category' => $t['category_name'] ?: ($t['type'] === 'income' ? 'Thu nhập khác' : 'Chi tiêu khác'),
+                'note'     => trim((string)($t['note'] ?? ''))
+            ];
+            if ($t['type'] === 'income') {
+                $incomes[] = $item;
+            } else {
+                $expenses[] = $item;
+            }
+        }
+
+        $minIncome = $maxIncome = $minExpense = $maxExpense = null;
+        if (!empty($incomes)) {
+            $tmp = $incomes;
+            usort($tmp, fn($a, $b) => $a['amount'] <=> $b['amount']);
+            $minIncome = $tmp[0];
+            $maxIncome = end($tmp);
+        }
+        if (!empty($expenses)) {
+            $tmp = $expenses;
+            usort($tmp, fn($a, $b) => $a['amount'] <=> $b['amount']);
+            $minExpense = $tmp[0];
+            $maxExpense = end($tmp);
+        }
+
+        $topCat     = $topExpenses[0] ?? null;
+        $topCatName = $topCat['name'] ?? null;
+        $topCatAmt  = $topCat['total_amount'] ?? 0.0;
+        $topCatPct  = $topCat['percentage'] ?? 0.0;
+
+        $qLower     = mb_strtolower($qaQuestion, 'UTF-8');
+        $incomeStr  = formatMoneyVND($totalIncome);
+        $expenseStr = formatMoneyVND($totalExpense);
+        $balanceStr = formatMoneyVND($netBalance);
+        $fmtDate    = function (?string $d): string {
+            if (!$d) return '';
+            $ts = strtotime($d);
+            return $ts ? date('d/m/Y', $ts) : $d;
+        };
+
+        $reply = '';
+        if (preg_match('/(thu nhập|khoản thu|tiền thu|thu vào).*(ít nhất|nhỏ nhất|thấp nhất|bé nhất)/iu', $qLower) ||
+            preg_match('/(ít nhất|nhỏ nhất|thấp nhất|bé nhất).*(thu nhập|khoản thu|tiền thu|thu vào)/iu', $qLower)) {
+            if ($minIncome) {
+                $amt  = formatMoneyVND($minIncome['amount']);
+                $note = $minIncome['note'] ? " (*{$minIncome['note']}*)" : '';
+                $reply = "Khoản thu nhập ít nhất của bạn là **{$amt}** thuộc danh mục **{$minIncome['category']}**{$note} vào ngày **{$fmtDate($minIncome['date'])}**.\n\n- Tổng thu nhập tháng này: **{$incomeStr}**.";
+            } else {
+                $reply = "Chào {$userName}, hiện chưa có khoản thu nhập nào được ghi nhận trong hệ thống.";
+            }
+        } elseif (preg_match('/(thu nhập|khoản thu|tiền thu|thu vào).*(nhiều nhất|lớn nhất|cao nhất)/iu', $qLower) ||
+                  preg_match('/(nhiều nhất|lớn nhất|cao nhất).*(thu nhập|khoản thu|tiền thu|thu vào)/iu', $qLower)) {
+            if ($maxIncome) {
+                $amt  = formatMoneyVND($maxIncome['amount']);
+                $note = $maxIncome['note'] ? " (*{$maxIncome['note']}*)" : '';
+                $reply = "Khoản thu nhập lớn nhất của bạn là **{$amt}** thuộc danh mục **{$maxIncome['category']}**{$note} vào ngày **{$fmtDate($maxIncome['date'])}**.\n\n- Tổng thu nhập tháng này: **{$incomeStr}**.";
+            } else {
+                $reply = "Chào {$userName}, hiện chưa có khoản thu nhập nào được ghi nhận.";
+            }
+        } elseif (preg_match('/(chi tiêu|khoản chi|tiền chi|chi ra|tiêu).*(ít nhất|nhỏ nhất|thấp nhất|bé nhất)/iu', $qLower) ||
+                  preg_match('/(ít nhất|nhỏ nhất|thấp nhất|bé nhất).*(chi tiêu|khoản chi|tiền chi|tiêu)/iu', $qLower)) {
+            if ($minExpense) {
+                $amt  = formatMoneyVND($minExpense['amount']);
+                $note = $minExpense['note'] ? " (*{$minExpense['note']}*)" : '';
+                $reply = "Khoản chi tiêu nhỏ nhất của bạn là **{$amt}** cho **{$minExpense['category']}**{$note} vào ngày **{$fmtDate($minExpense['date'])}**.";
+            } else {
+                $reply = "Chào {$userName}, bạn chưa có khoản chi tiêu nào được ghi nhận.";
+            }
+        } elseif (preg_match('/(chi tiêu|khoản chi|tiền chi|chi ra|tiêu|tốn).*(nhiều nhất|lớn nhất|cao nhất|tốn nhất)/iu', $qLower) ||
+                  preg_match('/(nhiều nhất|lớn nhất|cao nhất|tốn nhất).*(chi tiêu|khoản chi|tiền chi|tiêu)/iu', $qLower)) {
+            if ($maxExpense) {
+                $amt  = formatMoneyVND($maxExpense['amount']);
+                $note = $maxExpense['note'] ? " (*{$maxExpense['note']}*)" : '';
+                $reply = "Khoản chi tiêu lớn nhất của bạn là **{$amt}** cho **{$maxExpense['category']}**{$note} vào ngày **{$fmtDate($maxExpense['date'])}**.";
+                if ($topCatName) {
+                    $reply .= "\n\n- Nhóm tiêu tốn nhiều nhất tháng là **{$topCatName}** (" . formatMoneyVND($topCatAmt) . ", chiếm {$topCatPct}% tổng chi).";
+                }
+            } else {
+                $reply = "Chào {$userName}, bạn chưa có khoản chi tiêu nào trong tháng này.";
+            }
+        } elseif (preg_match('/(gần đây|vừa rồi|mới nhất|hôm nay|hôm qua|vừa chi|vừa thu|nhật ký|gần nhất)/iu', $qLower)) {
+            if (!empty($allTransactions)) {
+                $isIncomeOnly  = preg_match('/(khoản thu|thu nhập|tiền thu|vừa thu)/iu', $qLower);
+                $isExpenseOnly = preg_match('/(khoản chi|chi tiêu|tiền chi|vừa chi)/iu', $qLower);
+                $listShow      = $isIncomeOnly ? $incomes : ($isExpenseOnly ? $expenses : $allTransactions);
+                if (!empty($listShow)) {
+                    $label = $isIncomeOnly ? 'các khoản thu gần nhất' : ($isExpenseOnly ? 'các khoản chi gần nhất' : 'các giao dịch gần nhất');
+                    $reply = "Dưới đây là {$label} của bạn:\n";
+                    foreach (array_slice($listShow, 0, 5) as $idx => $t) {
+                        $sign = ($t['type'] ?? '') === 'income' ? '🟢 Thu' : '🔴 Chi';
+                        $amt  = formatMoneyVND((float)$t['amount']);
+                        $cat  = $t['category'] ?? ($t['category_name'] ?? 'Khác');
+                        $date = $fmtDate($t['date'] ?? ($t['transaction_date'] ?? ''));
+                        $note = !empty($t['note']) ? " - *{$t['note']}*" : '';
+                        $reply .= ($idx + 1) . ". {$sign} **{$amt}** | {$cat} ({$date}){$note}\n";
+                    }
+                } else {
+                    $reply = "Hiện bạn chưa có giao dịch nào thuộc mục này.";
+                }
+            } else {
+                $reply = "Chào {$userName}, bạn chưa có giao dịch nào được ghi nhận.";
+            }
+        } elseif (preg_match('/(giảm 30%|giảm.*tiền ăn|tiền ăn uống)/iu', $qLower)) {
+            $foodCat = null;
+            foreach ($topExpenses as $c) {
+                if (mb_stripos($c['name'], 'ăn') !== false) { $foodCat = $c; break; }
+            }
+            $foodAmt = $foodCat ? (float)$foodCat['total_amount'] : ($totalExpense > 0 ? $totalExpense : 3000000);
+            $save30  = formatMoneyVND($foodAmt * 0.3);
+            $remain  = formatMoneyVND($foodAmt * 0.7);
+            $reply = "Để giảm **30% tiền ăn uống** (tiết kiệm khoảng **{$save30}**, giữ ở mức **{$remain}**/tháng), bạn có thể áp dụng 3 bước:\n\n"
+                   . "1. **Lên thực đơn theo tuần**: Đi siêu thị 1-2 lần/tuần thay vì mua lẻ hàng ngày.\n"
+                   . "2. **Tự nấu bữa trưa 3-4 ngày/tuần**: Tiết kiệm 40.000 - 60.000 đ/bữa so với ăn ngoài.\n"
+                   . "3. **Hạn chế đồ uống mua ngoài**: Giảm trà sữa/cà phê mỗi ngày giúp giữ lại 800.000 - 1.200.000 đ/tháng!";
+        } elseif (preg_match('/(mua điện thoại|mua xe|mua sắm|có nên mua)/iu', $qLower)) {
+            if ($netBalance < 0) {
+                $reply = "Chào {$userName}, hiện số dư tháng này của bạn đang âm **" . formatMoneyVND(abs($netBalance)) . "**.\n\nLời khuyên là **chưa nên mua sắm lớn lúc này**. Hãy cân đối thu chi dương ổn định 2-3 tháng rồi mới trích tiền mua nhé!";
+            } else {
+                $reply = "Chào {$userName}, số dư ròng hiện tại của bạn đang dương **{$balanceStr}** (tỷ lệ tiết kiệm **{$savingRate}%**).\n\nBạn hãy cân nhắc quy tắc: *Giá trị món đồ không nên vượt quá 20-30% thu nhập tháng* hoặc trích lập quỹ mục tiêu riêng trong 2-3 tháng để không ảnh hưởng dòng tiền hàng ngày nhé.";
+            }
+        } elseif (preg_match('/(tiết kiệm.*2 triệu|làm sao.*tiết kiệm|tiết kiệm)/iu', $qLower)) {
+            $topName = $topCatName ?: 'Ăn uống / Mua sắm';
+            $reply = "Với tình hình tháng {$month}/{$year} (thu **{$incomeStr}**, chi **{$expenseStr}**, tiết kiệm **{$savingRate}%**), để tháng sau tiết kiệm thêm **2.000.000 đ**, bạn áp dụng 3 bước sau:\n\n"
+                   . "1. **Trích trước - Tiêu sau**: Ngay khi có thu nhập, cất riêng ngay 2 triệu vào ví tiết kiệm.\n"
+                   . "2. **Kiểm soát danh mục top 1 ({$topName})**: Giảm nhẹ 15-20% (chỉ khoảng 50.000 - 70.000 đ/ngày).\n"
+                   . "3. **Đặt hạn mức trong mục Ngân sách**: Để CashManager tự động cảnh báo khi bạn chi chạm 80%!";
+        } elseif (preg_match('/^(chào|xin chào|hello|hi|bạn là ai)/iu', $qLower)) {
+            $reply = "Xin chào **{$userName}**! Mình là Trợ lý tài chính AI CashManager.\n\nMình có thể tra cứu giao dịch gần nhất, khoản thu/chi lớn nhất - nhỏ nhất, và tư vấn tiết kiệm dựa trên dữ liệu thật của bạn. Bạn cứ hỏi tự nhiên nhé!";
+        } else {
+            if ($netBalance < 0) {
+                $reply = "Chào {$userName}, tháng {$month}/{$year} bạn có tổng thu **{$incomeStr}**, tổng chi **{$expenseStr}** (đang âm **" . formatMoneyVND(abs($netBalance)) . "**).\n\nNhóm chi cao nhất là **{$topCatName}** (" . formatMoneyVND($topCatAmt) . "). Bạn nên rà soát lại các khoản chi trong nhóm này để sớm cân bằng ví nhé!";
+            } else {
+                $reply = "Chào {$userName}, tháng {$month}/{$year} ví của bạn đang rất tích cực: tổng thu **{$incomeStr}**, tổng chi **{$expenseStr}**, số dư ròng dương **{$balanceStr}** (tiết kiệm **{$savingRate}%**)."
+                       . ($topCatName ? "\n\nNhóm chi tiêu lớn nhất là **{$topCatName}** (" . formatMoneyVND($topCatAmt) . "). Bạn hãy tiếp tục giữ phong độ quản lý tài chính tốt này nhé!" : "");
+            }
+        }
+
+        jsonResponse([
+            'success' => true,
+            'reply'   => $reply,
+            'data'    => [
+                'answer' => $reply,
+                'source' => 'smart_engine'
+            ]
+        ]);
+    } catch (\Throwable $e) {
+        jsonResponse([
+            'success' => false,
+            'reply'   => 'Xin lỗi, đã xảy ra lỗi khi phân tích: ' . $e->getMessage()
+        ], 200);
+    }
+}
+
 // 5. Chuẩn bị gọi Gemini API
 $envFile = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.env';
 $envVars = file_exists($envFile) ? loadEnvFile($envFile) : [];
@@ -108,11 +284,18 @@ $prompt = "Bạn là chuyên gia tư vấn tài chính cá nhân thông minh (Sm
     . "  ]\n"
     . "}";
 
+$isFreeHosting = !empty($_SERVER['HTTP_HOST']) && (
+    strpos($_SERVER['HTTP_HOST'], 'gt.tc') !== false ||
+    strpos($_SERVER['HTTP_HOST'], 'epizy') !== false ||
+    strpos($_SERVER['HTTP_HOST'], 'infinityfree') !== false ||
+    strpos($_SERVER['HTTP_HOST'], 'rf.gd') !== false
+);
+
 $aiAdvice = null;
 $source   = 'rule_based';
 
-if (!empty($apiKey)) {
-    $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=" . urlencode($apiKey);
+if (!$isFreeHosting && !empty($apiKey)) {
+    $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . urlencode($apiKey);
 
     $postData = [
         'contents' => [
@@ -124,7 +307,7 @@ if (!empty($apiKey)) {
         ],
         'generationConfig' => [
             'temperature'     => 0.4,
-            'maxOutputTokens' => 2048,
+            'maxOutputTokens' => 800,
             'thinkingConfig'  => ['thinkingBudget' => 0]
         ]
     ];
@@ -135,7 +318,7 @@ if (!empty($apiKey)) {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
         CURLOPT_POSTFIELDS     => json_encode($postData, JSON_UNESCAPED_UNICODE),
-        CURLOPT_TIMEOUT        => 12,
+        CURLOPT_TIMEOUT        => 3,
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => false,
         CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4
@@ -168,7 +351,7 @@ if (!empty($apiKey)) {
                     'potential_wastes' => is_array($parsedAi['potential_wastes'] ?? null) ? $parsedAi['potential_wastes'] : [],
                     'action_items'     => is_array($parsedAi['action_items'] ?? null) ? $parsedAi['action_items'] : []
                 ];
-                $source = 'gemini-3.5-flash';
+                $source = 'gemini-1.5-flash';
             }
         }
     }

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bản đồ chi tiêu - CashManager</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root {
+  --bg-phone: #000000;
+  --bg-card: #141416;
+  --border-subtle: #27272a;
+  --text-main: #ffffff;
+  --text-muted: #a1a1aa;
+  --purple: #bf5af2;
+  --purple-dark: #c026d3;
+  --red: #ef4444;
+  --green: #10b981;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden; background: #000000; color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+}
+.hide { display: none !important; }
+
+.pc-back-portal {
+  position: fixed; top: 18px; left: 18px; z-index: 90; display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+  color: #e4e4e7; font-size: 13px; font-weight: 600; text-decoration: none; backdrop-filter: blur(10px);
+}
+.pc-back-portal:hover { background: rgba(255,255,255,0.16); color: #fff; }
+@media(max-width: 768px) { .pc-back-portal { display: none !important; } }
+
+.phone-frame {
+  position: relative; display: flex; flex-direction: column;
+  width: min(430px, 100vw); height: min(860px, 100dvh);
+  border-radius: 38px; background: #000;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
+  border: 1px solid #27272a; overflow: hidden;
+}
+@media(max-width: 768px) {
+  .phone-frame { width: 100vw; height: 100dvh; border-radius: 0; border: 0; box-shadow: none; }
+}
+
+/* Bản đồ chiếm toàn bộ không gian phía trên tabbar */
+.map-stage {
+  position: relative; flex: 1; min-height: 0; width: 100%; background: #0f172a;
+}
+#mobileMap { width: 100%; height: 100%; z-index: 1; background: #1e293b; }
+.leaflet-control-attribution { display: none !important; }
+
+/* Thanh điều khiển nổi phía trên bản đồ */
+.map-top-float {
+  position: absolute; top: calc(env(safe-area-inset-top, 10px) + 8px); left: 12px; right: 12px;
+  z-index: 20; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.map-header-pill {
+  pointer-events: auto; display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 12px; border-radius: 20px; background: rgba(18, 18, 22, 0.86);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+}
+.map-header-pill button {
+  width: 30px; height: 30px; border-radius: 50%; border: 0;
+  background: rgba(255,255,255,0.08); color: #e4e4e7; font-size: 12px; cursor: pointer;
+}
+.map-header-title { text-align: center; }
+.map-header-title b { font-size: 15px; display: block; color: #fff; }
+.map-header-title small { font-size: 11.5px; color: #a1a1aa; }
+
+.map-filter-row {
+  pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.mf-chip {
+  padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(18, 18, 22, 0.82); color: #d4d4d8; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; backdrop-filter: blur(10px);
+}
+.mf-chip.on { background: var(--purple-dark); border-color: var(--purple); color: #fff; }
+
+/* Nút nổi góc phải bản đồ */
+.map-fabs {
+  position: absolute; right: 14px; bottom: 18px; z-index: 20;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.map-fab {
+  width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(18, 18, 22, 0.9); color: #fff; font-size: 18px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+}
+.map-fab.primary {
+  background: linear-gradient(135deg, #c026d3, #bf5af2); border: 0;
+  box-shadow: 0 8px 22px rgba(191, 90, 242, 0.45);
+}
+.map-fab:active { transform: scale(0.92); }
+
+/* Trạng thái trống trên bản đồ */
+.map-empty-pill {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 15;
+  padding: 9px 16px; border-radius: 999px; background: rgba(18,18,22,0.88);
+  border: 1px solid rgba(255,255,255,0.12); color: #d4d4d8; font-size: 12.5px;
+  font-weight: 600; white-space: nowrap; max-width: 82%; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Custom Pin trên Leaflet */
+.pin-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px;
+  border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff;
+  white-space: nowrap; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  transform: translate(-50%, -50%);
+}
+.pin-pill.exp { background: #ef4444; }
+.pin-pill.inc { background: #10b981; }
+.pin-pill.mix { background: #9333ea; }
+.pin-pill small { font-size: 10px; opacity: 0.9; font-weight: 700; }
+
+/* Bottom Sheet Chi tiết điểm ghim */
+.pin-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 35;
+  background: #141416; border-top: 1px solid #27272a; border-radius: 26px 26px 0 0;
+  padding: 16px 16px 18px; max-height: 62%; display: flex; flex-direction: column;
+  box-shadow: 0 -12px 36px rgba(0,0,0,0.65); animation: slideUp 0.2s ease;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.ps-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.ps-title { font-size: 15.5px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; }
+.ps-sub { font-size: 12.5px; color: #a1a1aa; margin-top: 3px; }
+.ps-close {
+  width: 32px; height: 32px; border-radius: 50%; border: 0;
+  background: #27272a; color: #fff; font-size: 14px; cursor: pointer; flex-shrink: 0;
+}
+.ps-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.ps-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 14px; background: #1c1c1e; border: 1px solid #27272a;
+}
+.ps-item-l b { font-size: 13.5px; display: block; color: #fff; }
+.ps-item-l small { font-size: 11.5px; color: #a1a1aa; }
+.ps-item-r { font-size: 14px; font-weight: 800; white-space: nowrap; }
+.ps-item-r.exp { color: var(--red); }
+.ps-item-r.inc { color: var(--green); }
+.ps-actions { display: flex; gap: 8px; }
+.ps-btn {
+  flex: 1; padding: 11px; border-radius: 999px; border: 0; font-size: 13px; font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  text-decoration: none;
+}
+.ps-btn.ghost { background: #27272a; color: #fff; }
+.ps-btn.primary { background: linear-gradient(90deg, #c026d3, #bf5af2); color: #fff; }
+
+/* Sheet Ghim nhanh giao dịch tại vị trí */
+.add-overlay {
+  position: absolute; inset: 0; z-index: 60; background: rgba(0,0,0,0.75);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.add-box {
+  width: 100%; background: #18181b; border-radius: 26px 26px 0 0;
+  padding: 18px 18px 22px; border-top: 1px solid #27272a; max-height: 88%; overflow-y: auto;
+}
+.add-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #09090b; padding: 4px; border-radius: 14px; margin-bottom: 12px; }
+.add-seg button { padding: 9px; border: 0; border-radius: 10px; background: transparent; color: #a1a1aa; font-weight: 700; cursor: pointer; }
+.add-seg button.on[data-type="expense"] { background: var(--red); color: #fff; }
+.add-seg button.on[data-type="income"] { background: var(--green); color: #fff; }
+.s-field { margin-bottom: 11px; }
+.s-field label { display: block; font-size: 12px; color: #a1a1aa; font-weight: 600; margin-bottom: 5px; }
+.s-field input, .s-field select {
+  width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid #3f3f46;
+  background: #09090b; color: #fff; font-size: 14.5px; outline: none;
+}
+.loc-row { display: flex; gap: 6px; }
+.loc-row button { padding: 0 13px; border-radius: 12px; border: 1px solid #3f3f46; background: #27272a; color: #fff; cursor: pointer; }
+.s-submit {
+  width: 100%; padding: 14px; border-radius: 999px; border: 0; margin-top: 4px;
+  background: linear-gradient(90deg, #c026d3, #bf5af2); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+
+/* Tabbar dưới cùng đồng nhất */
+.tabbar {
+  display: flex; align-items: center; justify-content: space-around;
+  padding: 12px 10px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: #0a0a0c; border-top: 1px solid #1f1f23; flex-shrink: 0; z-index: 30;
+}
+.tabbar a {
+  color: #71717a; font-size: 22px; text-decoration: none;
+  width: 52px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 12px;
+}
+.tabbar a.on { color: var(--purple); }
+
+.map-toast {
+  position: absolute; top: 112px; left: 50%; transform: translateX(-50%); z-index: 80;
+  background: rgba(24,24,27,0.94); border: 1px solid #3f3f46; color: #fff;
+  padding: 9px 16px; border-radius: 99px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+</style>
+</head>
+<body>
+<a href="portal.html" class="pc-back-portal" title="Quay về Cổng Không Gian"><i class="fa-solid fa-arrow-left"></i> Về Cổng</a>
+
+<div class="phone-frame">
+  <div class="map-stage">
+    <div id="mobileMap"></div>
+
+    <!-- Thanh nổi trên cùng -->
+    <div class="map-top-float">
+      <div class="map-header-pill">
+        <button type="button" id="btnPrevMonth" aria-label="Tháng trước"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="map-header-title">
+          <b>Bản đồ chi tiêu</b>
+          <small id="mapMonthText">Tháng 11/2026 • 0 điểm ghim</small>
+        </div>
+        <button type="button" id="btnNextMonth" aria-label="Tháng sau"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+      <div class="map-filter-row" id="mapFilterRow">
+        <button type="button" class="mf-chip on" data-type="all">Tất cả</button>
+        <button type="button" class="mf-chip" data-type="expense">Chi tiêu</button>
+        <button type="button" class="mf-chip" data-type="income">Thu nhập</button>
+      </div>
+    </div>
+
+    <!-- Nút nổi góc phải -->
+    <div class="map-fabs">
+      <button type="button" class="map-fab" id="btnToggleMapStyle" title="Đổi bản đồ Đường phố / Vệ tinh"><i class="fa-solid fa-layer-group"></i></button>
+      <button type="button" class="map-fab" id="btnLocateMe" title="Vị trí của tôi"><i class="fa-solid fa-location-crosshairs"></i></button>
+      <button type="button" class="map-fab primary" id="btnPinNew" title="Ghim giao dịch tại vị trí"><i class="fa-solid fa-plus"></i></button>
+    </div>
+
+    <div class="map-empty-pill hide" id="mapEmptyPill">Chưa có giao dịch gắn vị trí trong tháng này</div>
+
+    <!-- Sheet chi tiết điểm ghim -->
+    <div class="pin-sheet hide" id="pinSheet">
+      <div class="ps-head">
+        <div>
+          <div class="ps-title"><i class="fa-solid fa-location-dot" style="color:#ef4444;"></i> <span id="psLocName">Địa điểm</span></div>
+          <div class="ps-sub" id="psSummary">0 giao dịch</div>
+        </div>
+        <button type="button" class="ps-close" id="btnClosePinSheet"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="ps-list" id="psList"></div>
+      <div class="ps-actions">
+        <a href="#" target="_blank" class="ps-btn ghost" id="btnOpenGmaps"><i class="fa-solid fa-diamond-turn-right"></i> Chỉ đường</a>
+        <button type="button" class="ps-btn primary" id="btnAddAtPin"><i class="fa-solid fa-plus"></i> Ghim thêm tại đây</button>
+      </div>
+    </div>
+
+    <!-- Sheet Ghim giao dịch mới -->
+    <div class="add-overlay hide" id="pinAddOverlay">
+      <div class="add-box">
+        <div class="ps-head" style="margin-bottom:12px;">
+          <h3 style="font-size:16.5px; font-weight:700;">Ghim giao dịch lên bản đồ</h3>
+          <button type="button" class="ps-close" id="btnClosePinAdd"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="pinAddForm">
+          <div class="add-seg" id="pinTypeSeg">
+            <button type="button" data-type="expense" class="on">Chi tiêu</button>
+            <button type="button" data-type="income">Thu nhập</button>
+          </div>
+          <div class="s-field">
+            <label>Địa chỉ ghim (nhập tên đường hoặc bấm định vị GPS)</label>
+            <div class="loc-row">
+              <input type="text" id="pinLocInput" placeholder="VD: 10 Hẻm 36 Đường Số 6" required>
+              <button type="button" id="btnPinGps" title="Lấy GPS hiện tại"><i class="fa-solid fa-crosshairs"></i></button>
+            </div>
+          </div>
+          <div class="s-field">
+            <label>Số tiền (VNĐ)</label>
+            <input type="number" id="pinAmount" min="1000" step="1000" placeholder="VD: 50000" required>
+          </div>
+          <div class="s-field">
+            <label>Danh mục</label>
+            <select id="pinCat" required></select>
+          </div>
+          <div class="s-field">
+            <label>Ghi chú</label>
+            <input type="text" id="pinNote" maxlength="200" placeholder="VD: Cà phê, ăn trưa...">
+          </div>
+          <button type="submit" class="s-submit" id="btnSavePinTx">Lưu & Ghim lên bản đồ</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="map-toast hide" id="mapToast"></div>
+  </div>
+
+  <!-- Tabbar dưới cùng (icon Bản đồ sáng tím) -->
+  <nav class="tabbar">
+    <a href="calendar.html" title="Lịch"><i class="fa-solid fa-calendar-days"></i></a>
+    <a href="feed-camera.html" title="Trang chủ (Camera)"><i class="fa-solid fa-house"></i></a>
+    <a href="mobile_budget.html" title="Ngân sách"><i class="fa-solid fa-wallet"></i></a>
+    <a href="mobile_map.html" class="on" title="Bản đồ"><i class="fa-solid fa-map"></i></a>
+  </nav>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const now = new Date();
+  let curYear = now.getFullYear();
+  let curMonth = now.getMonth() + 1;
+  let filterType = 'all';
+  let categories = [];
+  let pinType = 'expense';
+  let selectedLat = null, selectedLng = null;
+  let activePin = null;
+
+  function showToast(msg) {
+    const t = $('mapToast');
+    t.textContent = msg;
+    t.classList.remove('hide');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.add('hide'), 2400);
+  }
+
+  function fmtMoney(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ'; }
+  function fmtShort(n) {
+    const v = Math.abs(Number(n) || 0);
+    if (v >= 1000000) return (v / 1000000).toFixed(v % 1000000 === 0 ? 0 : 1).replace(/\.0$/, '') + 'tr';
+    if (v >= 1000) return Math.round(v / 1000) + 'k';
+    return String(Math.round(v));
+  }
+  function todayIso() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Khởi tạo bản đồ Leaflet dùng Google Maps tiếng Việt (hiển thị sắc nét 100% trên iPhone & Android, không cần API key)
+  const map = L.map('mobileMap', { zoomControl: false, attributionControl: false }).setView([10.7769, 106.7009], 13);
+  const googleStreet = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=vi', {
+    maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+  });
+  const googleHybrid = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=vi', {
+    maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+  });
+  let isSatellite = false;
+  googleStreet.addTo(map);
+  setTimeout(() => map.invalidateSize(), 300);
+
+  if ($('btnToggleMapStyle')) {
+    $('btnToggleMapStyle').onclick = () => {
+      if (isSatellite) {
+        map.removeLayer(googleHybrid);
+        googleStreet.addTo(map);
+        isSatellite = false;
+        showToast('Bản đồ đường phố');
+      } else {
+        map.removeLayer(googleStreet);
+        googleHybrid.addTo(map);
+        isSatellite = true;
+        showToast('Bản đồ vệ tinh');
+      }
+    };
+  }
+  const markerLayer = L.layerGroup().addTo(map);
+  let userCircle = null;
+
+  async function reverseGeocode(lat, lng) {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=vi`);
+      if (r.ok) {
+        const j = await r.json();
+        const a = j.address || {};
+        const l1 = [a.house_number, a.road || a.pedestrian || a.residential].filter(Boolean).join(' ').trim();
+        if (l1) return l1;
+        if (j.display_name) return j.display_name.split(',').slice(0, 2).join(',').trim();
+      }
+    } catch (_) {}
+    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  }
+
+  async function forwardGeocode(q) {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&q=${encodeURIComponent(q)}`);
+      if (r.ok) {
+        const arr = await r.json();
+        if (arr && arr[0]) return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function loadCategories() {
+    try {
+      const r = await fetch('../api/category/list.php', { credentials: 'include' });
+      if (r.ok) {
+        const j = await r.json();
+        categories = Array.isArray(j.data) ? j.data : (Array.isArray(j) ? j : []);
+      }
+    } catch (_) {}
+  }
+
+  function renderCatSelect() {
+    const list = categories.filter(c => (c.type || 'expense') === pinType);
+    const pool = list.length ? list : categories;
+    $('pinCat').innerHTML = pool.length
+      ? pool.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+      : '<option value="1">Ăn uống</option>';
+  }
+
+  async function loadMapPoints() {
+    const ym = `${curYear}-${String(curMonth).padStart(2, '0')}`;
+    $('mapMonthText').textContent = `Tháng ${curMonth}/${curYear} • Đang tải...`;
+    markerLayer.clearLayers();
+    $('pinSheet').classList.add('hide');
+
+    try {
+      const res = await fetch(`../api/transaction/map.php?month=${ym}&type=${filterType}`, { credentials: 'include' });
+      if (res.status === 401) { location.href = 'login.html'; return; }
+      const json = await res.json();
+      const pts = (json.data && Array.isArray(json.data.points)) ? json.data.points
+                : (Array.isArray(json.data) ? json.data : []);
+
+      $('mapMonthText').textContent = `Tháng ${curMonth}/${curYear} • ${pts.length} điểm ghim`;
+      $('mapEmptyPill').classList.toggle('hide', pts.length > 0);
+
+      const bounds = [];
+      pts.forEach(p => {
+        const lat = Number(p.lat), lng = Number(p.lng);
+        if (!isFinite(lat) || !isFinite(lng)) return;
+        bounds.push([lat, lng]);
+
+        const exp = Number(p.total_expense || 0);
+        const inc = Number(p.total_income || 0);
+        const cls = (exp > 0 && inc > 0) ? 'mix' : (inc > 0 ? 'inc' : 'exp');
+        const label = cls === 'inc' ? `+${fmtShort(inc)}` : `-${fmtShort(exp || p.total)}`;
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="pin-pill ${cls}">${label}${p.count > 1 ? ` <small>(${p.count})</small>` : ''}</div>`,
+          iconSize: [0, 0]
+        });
+        const mk = L.marker([lat, lng], { icon }).addTo(markerLayer);
+        mk.on('click', () => openPinSheet(p));
+      });
+
+      if (bounds.length) {
+        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+      }
+    } catch (_) {
+      $('mapMonthText').textContent = `Tháng ${curMonth}/${curYear} • 0 điểm ghim`;
+      $('mapEmptyPill').classList.remove('hide');
+    }
+  }
+
+  function openPinSheet(p) {
+    activePin = p;
+    $('psLocName').textContent = p.location_name || `${Number(p.lat).toFixed(4)}, ${Number(p.lng).toFixed(4)}`;
+    $('psSummary').textContent = `${p.count || (p.items ? p.items.length : 1)} giao dịch • Tổng ${fmtMoney(p.total)}`;
+    $('btnOpenGmaps').href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+
+    const items = Array.isArray(p.items) ? p.items : [];
+    $('psList').innerHTML = items.length ? items.map(it => {
+      const isInc = it.type === 'income';
+      return `<div class="ps-item">
+        <div class="ps-item-l">
+          <b>${it.category_name || 'Giao dịch'}${it.note ? ' · ' + it.note : ''}</b>
+          <small>${it.date || ''} • ${it.payment_method || 'Tiền mặt'}</small>
+        </div>
+        <div class="ps-item-r ${isInc ? 'inc' : 'exp'}">${isInc ? '+' : '-'}${fmtMoney(it.amount)}</div>
+      </div>`;
+    }).join('') : '<div style="color:#a1a1aa;font-size:13px;text-align:center;padding:10px;">Không có chi tiết</div>';
+
+    $('pinSheet').classList.remove('hide');
+  }
+
+  function locateMe(openAddAfter = false) {
+    if (!navigator.geolocation) return showToast('Thiết bị không hỗ trợ GPS');
+    showToast('Đang xác định vị trí của bạn...');
+    navigator.geolocation.getCurrentPosition(
+      async pos => {
+        const lat = pos.coords.latitude, lng = pos.coords.longitude;
+        map.setView([lat, lng], 16);
+        if (userCircle) map.removeLayer(userCircle);
+        userCircle = L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#bf5af2', fillOpacity: 1 }).addTo(map);
+        selectedLat = lat; selectedLng = lng;
+        const addr = await reverseGeocode(lat, lng);
+        $('pinLocInput').value = addr;
+        showToast('Đã ghim: ' + addr);
+        if (openAddAfter) openPinAddModal(lat, lng, addr);
+      },
+      () => showToast('Vui lòng cho phép quyền Vị trí để định vị'),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  function openPinAddModal(lat = null, lng = null, locName = '') {
+    selectedLat = lat; selectedLng = lng;
+    $('pinLocInput').value = locName || '';
+    $('pinAmount').value = '';
+    $('pinNote').value = '';
+    renderCatSelect();
+    $('pinAddOverlay').classList.remove('hide');
+    if (lat === null && !locName) locateMe(false);
+  }
+
+  // Events
+  $('btnPrevMonth').onclick = () => { curMonth--; if (curMonth < 1) { curMonth = 12; curYear--; } loadMapPoints(); };
+  $('btnNextMonth').onclick = () => { curMonth++; if (curMonth > 12) { curMonth = 1; curYear++; } loadMapPoints(); };
+  document.querySelectorAll('#mapFilterRow button').forEach(b => {
+    b.onclick = () => {
+      filterType = b.dataset.type;
+      document.querySelectorAll('#mapFilterRow button').forEach(x => x.classList.toggle('on', x === b));
+      loadMapPoints();
+    };
+  });
+
+  $('btnLocateMe').onclick = () => locateMe(false);
+  $('btnPinNew').onclick = () => openPinAddModal();
+  $('btnClosePinSheet').onclick = () => $('pinSheet').classList.add('hide');
+  $('btnAddAtPin').onclick = () => {
+    if (!activePin) return;
+    $('pinSheet').classList.add('hide');
+    openPinAddModal(Number(activePin.lat), Number(activePin.lng), activePin.location_name || '');
+  };
+  $('btnClosePinAdd').onclick = () => $('pinAddOverlay').classList.add('hide');
+  $('btnPinGps').onclick = () => locateMe(false);
+
+  // Chạm trực tiếp vào bản đồ để ghim nhanh
+  map.on('click', async e => {
+    if (!$('pinSheet').classList.contains('hide')) { $('pinSheet').classList.add('hide'); return; }
+    selectedLat = e.latlng.lat; selectedLng = e.latlng.lng;
+    const addr = await reverseGeocode(selectedLat, selectedLng);
+    openPinAddModal(selectedLat, selectedLng, addr);
+  });
+
+  document.querySelectorAll('#pinTypeSeg button').forEach(b => {
+    b.onclick = () => {
+      pinType = b.dataset.type;
+      document.querySelectorAll('#pinTypeSeg button').forEach(x => x.classList.toggle('on', x === b));
+      renderCatSelect();
+    };
+  });
+
+  $('pinAddForm').onsubmit = async e => {
+    e.preventDefault();
+    const locName = $('pinLocInput').value.trim();
+    const amount = Number($('pinAmount').value);
+    const catId = Number($('pinCat').value);
+    const note = $('pinNote').value.trim();
+    if (!locName || !amount || amount <= 0) return showToast('Vui lòng nhập địa chỉ và số tiền hợp lệ');
+
+    const btn = $('btnSavePinTx');
+    btn.disabled = true; btn.textContent = 'Đang lưu & ghim...';
+    try {
+      // Nếu người dùng tự gõ địa chỉ mới -> tự động dịch ra tọa độ lat/lng
+      if (selectedLat === null || selectedLng === null) {
+        const geo = await forwardGeocode(locName);
+        if (geo) { selectedLat = geo.lat; selectedLng = geo.lng; }
+        else { const c = map.getCenter(); selectedLat = c.lat; selectedLng = c.lng; }
+      }
+      const r = await fetch('../api/transaction/add.php', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: pinType, amount, category_id: catId, transaction_date: todayIso(),
+          payment_method: 'Tiền mặt', note, latitude: selectedLat, longitude: selectedLng, location_name: locName
+        })
+      });
+      const j = await r.json();
+      if (!r.ok || j.success === false) throw new Error(j.message || 'Không thể lưu');
+      $('pinAddOverlay').classList.add('hide');
+      showToast('Đã ghim giao dịch lên bản đồ!');
+      await loadMapPoints();
+    } catch (err) {
+      showToast(err.message || 'Có lỗi xảy ra');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Lưu & Ghim lên bản đồ';
+    }
+  };
+
+  loadCategories().then(loadMapPoints);
+})();
+</script>
+</body>
+</html>

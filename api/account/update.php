@@ -13,20 +13,27 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $userId = requireAuth();
 $data   = getJsonInput();
 
+$pdo = getDbConnection();
+$currentStmt = $pdo->prepare('SELECT full_name, email, phone, currency FROM users WHERE id = ? LIMIT 1');
+$currentStmt->execute([$userId]);
+$currentUser = $currentStmt->fetch() ?: [];
+
 $fullName = trim($data['full_name'] ?? $data['name'] ?? '');
-$email    = trim($data['email'] ?? '');
-$phone    = trim($data['phone'] ?? '');
-$currency = trim($data['currency'] ?? 'VND');
+if (empty($fullName)) {
+    $fullName = trim($currentUser['full_name'] ?? '');
+}
+
+$email = trim($data['email'] ?? '');
+if (empty($email)) {
+    $email = trim($currentUser['email'] ?? '');
+}
+
+$phone = trim($data['phone'] ?? ($currentUser['phone'] ?? ''));
+$currency = trim($data['currency'] ?? ($currentUser['currency'] ?? 'VND'));
 
 if (empty($fullName) || empty($email)) {
     jsonResponse(['error' => 'Họ tên và email không được để trống'], 400);
 }
-
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    jsonResponse(['error' => 'Email không đúng định dạng'], 400);
-}
-
-$pdo = getDbConnection();
 
 // Kiểm tra email có trùng với user khác hay không
 $checkStmt = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1');

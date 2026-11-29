@@ -45,16 +45,16 @@ if ($inviteCode !== '') {
     ]);
 }
 
-/* Mời tài khoản bằng email */
+/* Mời tài khoản bằng email hoặc username */
 $spaceId = filter_var($data['space_id'] ?? null, FILTER_VALIDATE_INT);
-$email = trim((string)($data['email'] ?? ''));
+$identifier = trim((string)($data['email'] ?? ($data['username'] ?? ($data['identifier'] ?? ''))));
 
-if (!$spaceId || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    jsonResponse(['success' => false, 'message' => 'Cần space_id và email hợp lệ'], 400);
+if (!$spaceId || $identifier === '') {
+    jsonResponse(['success' => false, 'message' => 'Vui lòng nhập email hoặc tên đăng nhập người muốn mời'], 400);
 }
 
 $stmt = $pdo->prepare(
-    'SELECT s.id, s.name
+    'SELECT s.id, s.name, s.invite_code
      FROM shared_spaces s
      JOIN shared_members m ON m.space_id = s.id
      WHERE s.id = ? AND m.user_id = ? AND m.role = "owner"'
@@ -66,12 +66,12 @@ if (!$space) {
     jsonResponse(['success' => false, 'message' => 'Chỉ chủ quỹ mới được mời thành viên'], 403);
 }
 
-$stmt = $pdo->prepare('SELECT id FROM users WHERE email = ?');
-$stmt->execute([$email]);
+$stmt = $pdo->prepare('SELECT id, full_name, username, email FROM users WHERE email = ? OR username = ? LIMIT 1');
+$stmt->execute([$identifier, $identifier]);
 $invitee = $stmt->fetch();
 
 if (!$invitee) {
-    jsonResponse(['success' => false, 'message' => 'Không tìm thấy tài khoản với email này'], 404);
+    jsonResponse(['success' => false, 'message' => 'Không tìm thấy tài khoản với email hoặc tên đăng nhập này. Bạn có thể gửi Mã mời trực tiếp cho bạn bè.'], 404);
 }
 
 $inviteeId = (int)$invitee['id'];
