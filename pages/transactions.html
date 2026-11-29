@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <!-- Stylesheets -->
-    <link rel="stylesheet" href="../assets/css/style.css?v=20261128_v2">
+    <link rel="stylesheet" href="../assets/css/style.css?v=20261129_v3">
     <link rel="stylesheet" href="../assets/css/components.css">
 
     <!-- Chart.js & SheetJS (Excel) -->
@@ -222,8 +222,30 @@
         /* KPI Mini Bar */
         .kpi-mini-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 1rem;
+        }
+
+        @media (max-width: 1180px) {
+            .kpi-mini-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .filter-card {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .app-header .date-pill {
+                display: none;
+            }
+            .content-body {
+                padding: 1.15rem 1.35rem 2rem 1.35rem !important;
+            }
+        }
+
+        @media (max-width: 540px) {
+            .kpi-mini-grid,
+            .filter-card {
+                grid-template-columns: 1fr;
+            }
         }
 
         .kpi-mini-card {
@@ -504,7 +526,7 @@
 
                 <!-- Right Action & Date Pill -->
                 <div class="header-right">
-                    <button type="button" id="btnManualSync" onclick="if(window.syncQueue)window.syncQueue({silentWhenEmpty:false});" title="Đồng bộ giao dịch lưu tạm" style="position:relative; display:inline-flex; align-items:center; gap:6px; padding:0.45rem 0.9rem; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-size:0.82rem; font-weight:600; cursor:pointer;">
+                    <button type="button" id="btnManualSync" onclick="if(window.syncQueue)window.syncQueue({silentWhenEmpty:false});" title="Đồng bộ giao dịch lưu tạm" style="position:relative; display:inline-flex; align-items:center; gap:6px; padding:0.45rem 0.9rem; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-size:0.82rem; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0;">
                         <span>🔄 Đồng bộ thủ công</span>
                         <span id="pendingSyncBadge" style="display:none; position:absolute; top:-6px; right:-6px; min-width:19px; height:19px; padding:0 5px; border-radius:999px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; align-items:center; justify-content:center; border:2px solid #fff;">0</span>
                     </button>
@@ -516,7 +538,7 @@
                         <i class="fa-regular fa-calendar"></i>
                         <span id="currentDateText">28 Tháng 11, 2026</span>
                     </div>
-                    <button type="button" class="btn-primary" id="btnQuickAddTx" style="border-radius: var(--radius-pill); padding: 0.5rem 1.15rem; font-size: 0.85rem; font-weight: 700;">
+                    <button type="button" class="btn-primary" id="btnQuickAddTx" style="border-radius: var(--radius-pill); padding: 0.5rem 1.15rem; font-size: 0.85rem; font-weight: 700; white-space:nowrap; flex-shrink:0;">
                         <i class="fa-solid fa-plus"></i> Giao dịch
                     </button>
                 </div>
