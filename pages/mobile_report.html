@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Thống kê di động - CashManager</title>
+    <link rel="manifest" href="../manifest.json">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-black: #000000;
+            --bg-card: #16161a;
+            --bg-card-2: #1f1f25;
+            --border-dark: rgba(255, 255, 255, 0.08);
+            --accent: #bf5af2;
+            --accent-soft: rgba(191, 90, 242, 0.18);
+            --green: #30d158;
+            --red: #ff453a;
+            --blue: #0a84ff;
+            --amber: #ff9f0a;
+            --text: #ffffff;
+            --muted: #8e8e93;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            width: 100%; height: 100%;
+            background: #0b0b0f;
+            color: var(--text);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .pc-back-portal {
+            position: fixed; top: 20px; left: 20px; z-index: 200;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 16px; border-radius: 999px;
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+            color: #fff; text-decoration: none; font-size: 13px; font-weight: 700;
+            backdrop-filter: blur(12px);
+        }
+        .pc-back-portal:hover { background: rgba(255,255,255,0.15); }
+        @media (max-width: 520px) { .pc-back-portal { display: none; } }
+
+        .phone-shell {
+            width: 430px; max-width: 100%;
+            height: 860px; max-height: 94vh;
+            background: var(--bg-black);
+            border-radius: 44px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85), 0 0 0 8px #18181b;
+            display: flex; flex-direction: column;
+            overflow: hidden; position: relative;
+        }
+        @media (max-width: 520px) {
+            html, body { background: #000000; }
+            .phone-shell {
+                width: 100%; height: 100dvh; max-height: 100dvh;
+                border-radius: 0; border: none; box-shadow: none;
+            }
+        }
+
+        /* Top Header */
+        .m-header {
+            padding: max(14px, env(safe-area-inset-top)) 16px 10px;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            background: rgba(0,0,0,0.88);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-dark);
+            flex-shrink: 0;
+        }
+        .m-icon-btn {
+            width: 38px; height: 38px; border-radius: 50%;
+            border: 1px solid var(--border-dark);
+            background: var(--bg-card);
+            color: #fff; display: inline-flex; align-items: center; justify-content: center;
+            text-decoration: none; cursor: pointer; font-size: 15px; flex-shrink: 0;
+        }
+        .m-icon-btn:active { transform: scale(0.94); }
+        .month-switcher {
+            display: inline-flex; align-items: center; gap: 10px;
+            background: var(--bg-card); border: 1px solid var(--border-dark);
+            padding: 6px 12px; border-radius: 999px;
+        }
+        .month-switcher button {
+            background: none; border: none; color: #d4d4d8; cursor: pointer;
+            width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+            border-radius: 50%;
+        }
+        .month-switcher button:active { background: rgba(255,255,255,0.1); }
+        .month-label { font-size: 14px; font-weight: 700; min-width: 104px; text-align: center; }
+
+        /* Scrollable Body */
+        .m-body {
+            flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+            padding: 14px 16px 96px;
+            display: flex; flex-direction: column; gap: 14px;
+            scrollbar-width: none;
+        }
+        .m-body::-webkit-scrollbar { display: none; }
+
+        .sync-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            align-self: center;
+            font-size: 11.5px; font-weight: 600; color: #a1a1aa;
+            background: rgba(48, 209, 88, 0.1); border: 1px solid rgba(48, 209, 88, 0.25);
+            padding: 4px 10px; border-radius: 999px;
+        }
+        .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+        /* Segmented Control */
+        .seg-tabs {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            background: var(--bg-card); padding: 4px; border-radius: 14px;
+            border: 1px solid var(--border-dark);
+        }
+        .seg-btn {
+            border: none; background: transparent; color: var(--muted);
+            padding: 8px 6px; border-radius: 10px;
+            font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s;
+        }
+        .seg-btn.active { background: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(191,90,242,0.35); }
+
+        /* Hero Balance Card */
+        .hero-card {
+            background: linear-gradient(145deg, #241436 0%, #16161a 100%);
+            border: 1px solid rgba(191, 90, 242, 0.28);
+            border-radius: 22px; padding: 18px;
+        }
+        .hero-sub { font-size: 12px; color: #c4b5fd; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+        .hero-net { font-size: 28px; font-weight: 900; margin-top: 4px; letter-spacing: -0.02em; }
+        .hero-row {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;
+        }
+        .mini-stat {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 14px; padding: 10px 12px;
+        }
+        .mini-stat small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+        .mini-stat strong { display: block; font-size: 15px; font-weight: 800; margin-top: 3px; }
+        .c-green { color: var(--green); }
+        .c-red { color: var(--red); }
+
+        /* Chart Card */
+        .m-card {
+            background: var(--bg-card); border: 1px solid var(--border-dark);
+            border-radius: 20px; padding: 16px;
+        }
+        .m-card-head {
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+        }
+        .m-card-title { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+        .m-card-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+        .chart-wrap { position: relative; height: 210px; width: 100%; }
+        .chart-wrap.bar { height: 185px; }
+
+        /* Category Breakdown List */
+        .cat-list { display: flex; flex-direction: column; gap: 12px; }
+        .cat-item { cursor: pointer; padding: 8px; border-radius: 12px; transition: background .15s; }
+        .cat-item:active, .cat-item.selected { background: rgba(191,90,242,0.14); }
+        .cat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+        .cat-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .cat-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+        .cat-name { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cat-cnt { font-size: 11px; color: var(--muted); }
+        .cat-amt { font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+        .cat-bar-bg { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+        .cat-bar-fill { height: 100%; border-radius: 999px; transition: width .4s ease; }
+
+        /* Transactions List */
+        .tx-list { display: flex; flex-direction: column; gap: 10px; }
+        .tx-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            background: var(--bg-card-2); border: 1px solid var(--border-dark);
+            border-radius: 14px; padding: 11px 12px;
+        }
+        .tx-info { min-width: 0; flex: 1; }
+        .tx-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tx-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+        .tx-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        .tx-val { font-size: 13.5px; font-weight: 800; }
+        .tx-del {
+            width: 28px; height: 28px; border-radius: 8px; border: none;
+            background: rgba(255,69,58,0.14); color: var(--red); cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
+        }
+
+        .empty-box { text-align: center; padding: 26px 12px; color: var(--muted); font-size: 13px; }
+        .empty-box i { font-size: 28px; margin-bottom: 8px; display: block; opacity: 0.5; }
+
+        /* Floating Add Button */
+        .fab-add {
+            position: absolute; right: 18px; bottom: 82px; z-index: 40;
+            width: 52px; height: 52px; border-radius: 50%; border: none;
+            background: linear-gradient(135deg, #bf5af2, #8b5cf6);
+            color: #fff; font-size: 22px; cursor: pointer;
+            box-shadow: 0 10px 26px rgba(191,90,242,0.5);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .fab-add:active { transform: scale(0.92); }
+
+        /* Bottom Nav (Matching Mobile Suite) */
+        .locket-bottom-nav {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            height: calc(68px + env(safe-area-inset-bottom));
+            padding-bottom: env(safe-area-inset-bottom);
+            background: rgba(12, 12, 15, 0.94);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid var(--border-dark);
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            align-items: center; z-index: 50;
+        }
+        .l-nav-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            color: #71717a; text-decoration: none; font-size: 11px; font-weight: 600;
+        }
+        .l-nav-item i { font-size: 19px; }
+        .l-nav-item.active { color: var(--accent); }
+
+        /* Quick Add Modal */
+        .modal-bg {
+            position: absolute; inset: 0; z-index: 100;
+            background: rgba(0,0,0,0.75); backdrop-filter: blur(8px);
+            display: none; align-items: flex-end; justify-content: center;
+        }
+        .modal-bg.show { display: flex; }
+        .modal-sheet {
+            width: 100%; background: #18181d; border-radius: 26px 26px 0 0;
+            border-top: 1px solid rgba(255,255,255,0.12);
+            padding: 18px 18px max(22px, env(safe-area-inset-bottom));
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        .sheet-head { display: flex; justify-content: space-between; align-items: center; }
+        .sheet-head h3 { font-size: 16px; font-weight: 800; }
+        .sheet-close {
+            width: 32px; height: 32px; border-radius: 50%; border: none;
+            background: rgba(255,255,255,0.1); color: #fff; cursor: pointer;
+        }
+        .f-row { display: flex; flex-direction: column; gap: 5px; }
+        .f-row label { font-size: 12px; color: var(--muted); font-weight: 600; }
+        .f-input {
+            width: 100%; padding: 11px 13px; border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: #0f0f13; color: #fff; font-size: 14px; font-family: inherit; outline: none;
+        }
+        .f-input:focus { border-color: var(--accent); }
+        .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .t-btn {
+            padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
+            background: #0f0f13; color: var(--muted); font-weight: 700; font-size: 13.5px; cursor: pointer;
+        }
+        .t-btn.exp.on { background: rgba(255,69,58,0.2); border-color: var(--red); color: #ff6961; }
+        .t-btn.inc.on { background: rgba(48,209,88,0.2); border-color: var(--green); color: #30d158; }
+        .btn-save {
+            width: 100%; padding: 13px; border-radius: 14px; border: none;
+            background: var(--accent); color: #fff; font-size: 15px; font-weight: 800; cursor: pointer;
+        }
+
+        .toast {
+            position: absolute; top: 18px; left: 50%; transform: translateX(-50%) translateY(-80px);
+            background: #27272a; border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+            z-index: 200; transition: transform .25s ease; white-space: nowrap;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body>
+    <a href="portal.html" class="pc-back-portal"><i class="fa-solid fa-arrow-left"></i> Về Cổng</a>
+
+    <div class="phone-shell">
+        <div class="toast" id="toast">Thông báo</div>
+
+        <!-- Top Bar -->
+        <header class="m-header">
+            <a href="feed-camera.html" class="m-icon-btn" title="Quay lại Camera"><i class="fa-solid fa-arrow-left"></i></a>
+            <div class="month-switcher">
+                <button type="button" id="btnPrevMonth" aria-label="Tháng trước"><i class="fa-solid fa-chevron-left"></i></button>
+                <span class="month-label" id="monthLabel">Tháng 11/2026</span>
+                <button type="button" id="btnNextMonth" aria-label="Tháng sau"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+            <a href="portal.html" class="m-icon-btn" title="Giao diện chính"><i class="fa-solid fa-layer-group"></i></a>
+        </header>
+
+        <!-- Body -->
+        <main class="m-body">
+            <div class="sync-badge"><span class="sync-dot"></span> Đồng bộ 2 chiều với Máy tính</div>
+
+            <!-- Segmented Filter -->
+            <div class="seg-tabs">
+                <button type="button" class="seg-btn active" data-mode="expense">Chi tiêu</button>
+                <button type="button" class="seg-btn" data-mode="income">Thu nhập</button>
+                <button type="button" class="seg-btn" data-mode="all">Tất cả</button>
+            </div>
+
+            <!-- Hero Summary -->
+            <section class="hero-card">
+                <div class="hero-sub" id="heroSub">Số dư ròng tháng này</div>
+                <div class="hero-net" id="heroNet">0 đ</div>
+                <div class="hero-row">
+                    <div class="mini-stat">
+                        <small><i class="fa-solid fa-arrow-trend-up c-green"></i> Tổng thu</small>
+                        <strong class="c-green" id="statIncome">0 đ</strong>
+                    </div>
+                    <div class="mini-stat">
+                        <small><i class="fa-solid fa-arrow-trend-down c-red"></i> Tổng chi</small>
+                        <strong class="c-red" id="statExpense">0 đ</strong>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Doughnut Chart -->
+            <section class="m-card">
+                <div class="m-card-head">
+                    <div class="m-card-title"><i class="fa-solid fa-chart-pie" style="color:var(--accent);"></i> <span id="pieTitle">Cơ cấu chi tiêu</span></div>
+                    <span class="m-card-sub" id="pieTotal">0 đ</span>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Trend Chart -->
+            <section class="m-card">
+                <div class="m-card-head">
+                    <div class="m-card-title"><i class="fa-solid fa-chart-column" style="color:var(--blue);"></i> Thu chi theo tuần</div>
+                    <span class="m-card-sub">Trong tháng</span>
+                </div>
+                <div class="chart-wrap bar">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Category Breakdown -->
+            <section class="m-card">
+                <div class="m-card-head">
+                    <div class="m-card-title"><i class="fa-solid fa-tags" style="color:var(--amber);"></i> Theo danh mục</div>
+                    <button type="button" id="btnClearCatFilter" style="display:none; background:none; border:none; color:var(--accent); font-size:12px; font-weight:700; cursor:pointer;">Hiện tất cả</button>
+                </div>
+                <div class="cat-list" id="catList"></div>
+            </section>
+
+            <!-- Transaction List (2-Way Sync) -->
+            <section class="m-card">
+                <div class="m-card-head">
+                    <div class="m-card-title"><i class="fa-solid fa-receipt" style="color:var(--green);"></i> Giao dịch tháng này</div>
+                    <span class="m-card-sub" id="txCount">0 mục</span>
+                </div>
+                <div class="tx-list" id="txList"></div>
+            </section>
+        </main>
+
+        <!-- FAB Quick Add -->
+        <button type="button" class="fab-add" id="btnOpenAdd" title="Thêm giao dịch nhanh"><i class="fa-solid fa-plus"></i></button>
+
+        <!-- Bottom Nav -->
+        <nav class="locket-bottom-nav">
+            <a href="calendar.html" class="l-nav-item"><i class="fa-regular fa-calendar-days"></i><span>Lịch</span></a>
+            <a href="feed-camera.html" class="l-nav-item active"><i class="fa-solid fa-house"></i><span>Trang chủ</span></a>
+            <a href="mobile_budget.html" class="l-nav-item"><i class="fa-solid fa-wallet"></i><span>Ví</span></a>
+            <a href="mobile_map.html" class="l-nav-item"><i class="fa-solid fa-map"></i><span>Bản đồ</span></a>
+        </nav>
+
+        <!-- Quick Add Modal -->
+        <div class="modal-bg" id="addModal">
+            <form class="modal-sheet" id="addForm">
+                <div class="sheet-head">
+                    <h3>Thêm giao dịch (Đồng bộ PC)</h3>
+                    <button type="button" class="sheet-close" id="btnCloseAdd"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="type-toggle">
+                    <button type="button" class="t-btn exp on" id="tExp">Chi tiêu</button>
+                    <button type="button" class="t-btn inc" id="tInc">Thu nhập</button>
+                </div>
+                <div class="f-row">
+                    <label>Số tiền (VNĐ)</label>
+                    <input type="number" class="f-input" id="fAmount" placeholder="VD: 50000" min="1" required>
+                </div>
+                <div class="f-row">
+                    <label>Danh mục</label>
+                    <select class="f-input" id="fCategory" required></select>
+                </div>
+                <div class="f-row">
+                    <label>Ngày giao dịch</label>
+                    <input type="date" class="f-input" id="fDate" required>
+                </div>
+                <div class="f-row">
+                    <label>Ghi chú</label>
+                    <input type="text" class="f-input" id="fNote" placeholder="VD: Ăn trưa, lương tháng...">
+                </div>
+                <button type="submit" class="btn-save" id="btnSaveTx">Lưu & Đồng bộ</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const COLORS = ['#bf5af2', '#ff453a', '#30d158', '#0a84ff', '#ff9f0a', '#64d2ff', '#ff375f', '#ffd60a', '#ac8e68', '#5e5ce6'];
+        let curYear = new Date().getFullYear();
+        let curMonth = new Date().getMonth() + 1;
+        let activeMode = 'expense';
+        let selectedCatName = null;
+        let allTx = [];
+        let categories = [];
+        let addType = 'expense';
+        let pieChart = null;
+        let barChart = null;
+
+        const $ = id => document.getElementById(id);
+        const fmt = n => new Intl.NumberFormat('vi-VN').format(Math.round(Number(n) || 0)) + ' đ';
+
+        function toast(msg) {
+            const el = $('toast');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.remove('show'), 2400);
+        }
+
+        function monthRange(y, m) {
+            const start = `${y}-${String(m).padStart(2, '0')}-01`;
+            const lastDay = new Date(y, m, 0).getDate();
+            const end = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+            return { start, end };
+        }
+
+        async function loadCategories() {
+            try {
+                const r = await fetch('../api/category/list.php', { credentials: 'include' });
+                const j = await r.json();
+                const list = Array.isArray(j.data) ? j.data : (j.data && j.data.categories) || j.categories || [];
+                categories = list;
+                renderCategoryOptions();
+            } catch (_) {}
+        }
+
+        function renderCategoryOptions() {
+            const sel = $('fCategory');
+            const pool = categories.filter(c => !c.type || c.type === addType);
+            const list = pool.length ? pool : categories;
+            sel.innerHTML = list.map(c => `<option value="${c.id}">${c.name}</option>`).join('') || '<option value="1">Khác</option>';
+        }
+
+        async function loadMonthData() {
+            $('monthLabel').textContent = `Tháng ${curMonth}/${curYear}`;
+            const { start, end } = monthRange(curYear, curMonth);
+            try {
+                const r = await fetch(`../api/transaction/list.php?start_date=${start}&end_date=${end}&limit=500`, { credentials: 'include' });
+                if (r.status === 401) { window.location.href = 'login.html'; return; }
+                const j = await r.json();
+                const list = Array.isArray(j.data)
+                    ? j.data
+                    : (j.data && (j.data.transactions || j.data.items)) || j.transactions || [];
+                allTx = list;
+                selectedCatName = null;
+                $('btnClearCatFilter').style.display = 'none';
+                renderAll();
+            } catch (err) {
+                toast('Không tải được dữ liệu thống kê');
+            }
+        }
+
+        function renderAll() {
+            let totalInc = 0, totalExp = 0;
+            allTx.forEach(t => {
+                const a = Number(t.amount) || 0;
+                if (t.type === 'income') totalInc += a;
+                else totalExp += a;
+            });
+            const net = totalInc - totalExp;
+            const savePct = totalInc > 0 ? Math.round((net / totalInc) * 100) : 0;
+
+            $('statIncome').textContent = fmt(totalInc);
+            $('statExpense').textContent = fmt(totalExp);
+            $('heroNet').textContent = (net > 0 ? '+' : '') + fmt(net);
+            $('heroNet').style.color = net >= 0 ? '#30d158' : '#ff453a';
+            $('heroSub').textContent = `Số dư ròng • Tiết kiệm ${savePct}%`;
+
+            const filtered = allTx.filter(t => activeMode === 'all' ? true : t.type === activeMode);
+            $('pieTitle').textContent = activeMode === 'income' ? 'Cơ cấu thu nhập' : (activeMode === 'all' ? 'Cơ cấu thu & chi' : 'Cơ cấu chi tiêu');
+
+            // Group by category
+            const byCat = {};
+            let modeSum = 0;
+            filtered.forEach(t => {
+                const name = t.category_name || t.category || 'Khác';
+                const amt = Number(t.amount) || 0;
+                if (!byCat[name]) byCat[name] = { name, amount: 0, count: 0 };
+                byCat[name].amount += amt;
+                byCat[name].count += 1;
+                modeSum += amt;
+            });
+            const catArr = Object.values(byCat).sort((a, b) => b.amount - a.amount);
+            $('pieTotal').textContent = fmt(modeSum);
+
+            renderPieChart(catArr);
+            renderBarChart();
+            renderCatList(catArr, modeSum);
+            renderTxList(filtered);
+        }
+
+        function renderPieChart(catArr) {
+            const ctx = $('pieChart').getContext('2d');
+            if (pieChart) pieChart.destroy();
+            if (!catArr.length) {
+                pieChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: { labels: ['Chưa có dữ liệu'], datasets: [{ data: [1], backgroundColor: ['#27272a'], borderWidth: 0 }] },
+                    options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+                });
+                return;
+            }
+            pieChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: catArr.map(c => c.name),
+                    datasets: [{
+                        data: catArr.map(c => c.amount),
+                        backgroundColor: catArr.map((_, i) => COLORS[i % COLORS.length]),
+                        borderColor: '#16161a',
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '64%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#e4e4e7', boxWidth: 10, padding: 10, font: { size: 11.5, weight: '600' } }
+                        },
+                        tooltip: {
+                            callbacks: { label: c => ` ${c.label}: ${fmt(c.parsed)}` }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderBarChart() {
+            const ctx = $('barChart').getContext('2d');
+            if (barChart) barChart.destroy();
+            const weeksInc = [0, 0, 0, 0, 0];
+            const weeksExp = [0, 0, 0, 0, 0];
+            allTx.forEach(t => {
+                const d = parseInt(String(t.transaction_date || t.date || '').split('-')[2] || '1', 10);
+                const idx = Math.min(4, Math.floor((Math.max(1, d) - 1) / 7));
+                if (t.type === 'income') weeksInc[idx] += Number(t.amount) || 0;
+                else weeksExp[idx] += Number(t.amount) || 0;
+            });
+            barChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4', 'Tuần 5'],
+                    datasets: [
+                        { label: 'Thu', data: weeksInc, backgroundColor: '#30d158', borderRadius: 6, maxBarThickness: 18 },
+                        { label: 'Chi', data: weeksExp, backgroundColor: '#ff453a', borderRadius: 6, maxBarThickness: 18 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#a1a1aa', boxWidth: 10, font: { size: 11.5 } } },
+                        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` } }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
+                        y: {
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            ticks: {
+                                color: '#71717a', font: { size: 10.5 },
+                                callback: v => v >= 1000000 ? (v / 1000000).toFixed(1) + 'tr' : (v >= 1000 ? Math.round(v / 1000) + 'k' : v)
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderCatList(catArr, total) {
+            const box = $('catList');
+            if (!catArr.length) {
+                box.innerHTML = '<div class="empty-box"><i class="fa-regular fa-folder-open"></i>Chưa có giao dịch nào trong tháng này</div>';
+                return;
+            }
+            box.innerHTML = catArr.map((c, i) => {
+                const pct = total > 0 ? Math.round((c.amount / total) * 100) : 0;
+                const col = COLORS[i % COLORS.length];
+                const isSel = selectedCatName === c.name ? 'selected' : '';
+                return `
+                    <div class="cat-item ${isSel}" data-cat="${c.name.replace(/"/g, '&quot;')}">
+                        <div class="cat-top">
+                            <div class="cat-left">
+                                <span class="cat-dot" style="background:${col};"></span>
+                                <span class="cat-name">${c.name}</span>
+                                <span class="cat-cnt">(${c.count})</span>
+                            </div>
+                            <div class="cat-amt">${fmt(c.amount)} <span style="color:var(--muted);font-weight:600;font-size:11.5px;">${pct}%</span></div>
+                        </div>
+                        <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%; background:${col};"></div></div>
+                    </div>
+                `;
+            }).join('');
+
+            box.querySelectorAll('.cat-item').forEach(el => {
+                el.addEventListener('click', () => {
+                    const name = el.getAttribute('data-cat');
+                    selectedCatName = (selectedCatName === name) ? null : name;
+                    $('btnClearCatFilter').style.display = selectedCatName ? 'inline-block' : 'none';
+                    renderAll();
+                });
+            });
+        }
+
+        function renderTxList(list) {
+            const items = selectedCatName ? list.filter(t => (t.category_name || t.category || 'Khác') === selectedCatName) : list;
+            $('txCount').textContent = `${items.length} mục`;
+            const box = $('txList');
+            if (!items.length) {
+                box.innerHTML = '<div class="empty-box"><i class="fa-solid fa-receipt"></i>Không có giao dịch phù hợp</div>';
+                return;
+            }
+            box.innerHTML = items.map(t => {
+                const isInc = t.type === 'income';
+                const d = (t.transaction_date || t.date || '').split('-').reverse().join('/');
+                const note = t.note || t.description || t.category_name || 'Giao dịch';
+                const cat = t.category_name || t.category || 'Khác';
+                return `
+                    <div class="tx-item">
+                        <div class="tx-info">
+                            <div class="tx-title">${note}</div>
+                            <div class="tx-meta">${cat} • ${d}</div>
+                        </div>
+                        <div class="tx-right">
+                            <span class="tx-val ${isInc ? 'c-green' : 'c-red'}">${isInc ? '+' : '-'}${fmt(t.amount)}</span>
+                            <button type="button" class="tx-del" data-id="${t.id}" title="Xóa giao dịch"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            box.querySelectorAll('.tx-del').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = parseInt(btn.getAttribute('data-id'), 10);
+                    if (!id || !confirm('Xóa giao dịch này? (Sẽ đồng bộ xóa trên cả máy tính)')) return;
+                    try {
+                        const r = await fetch('../api/transaction/delete.php', {
+                            method: 'POST', credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id })
+                        });
+                        const j = await r.json();
+                        if (j.success) {
+                            toast('Đã xóa & đồng bộ!');
+                            loadMonthData();
+                        } else {
+                            toast(j.message || 'Không xóa được');
+                        }
+                    } catch (_) { toast('Lỗi kết nối'); }
+                });
+            });
+        }
+
+        // Events
+        document.querySelectorAll('.seg-btn').forEach(b => {
+            b.addEventListener('click', () => {
+                document.querySelectorAll('.seg-btn').forEach(x => x.classList.remove('active'));
+                b.classList.add('active');
+                activeMode = b.dataset.mode;
+                selectedCatName = null;
+                $('btnClearCatFilter').style.display = 'none';
+                renderAll();
+            });
+        });
+
+        $('btnClearCatFilter').addEventListener('click', () => {
+            selectedCatName = null;
+            $('btnClearCatFilter').style.display = 'none';
+            renderAll();
+        });
+
+        $('btnPrevMonth').addEventListener('click', () => {
+            curMonth--;
+            if (curMonth < 1) { curMonth = 12; curYear--; }
+            loadMonthData();
+        });
+        $('btnNextMonth').addEventListener('click', () => {
+            curMonth++;
+            if (curMonth > 12) { curMonth = 1; curYear++; }
+            loadMonthData();
+        });
+
+        // Quick Add Modal
+        $('btnOpenAdd').addEventListener('click', () => {
+            const today = new Date().toISOString().slice(0, 10);
+            $('fDate').value = today;
+            $('fAmount').value = '';
+            $('fNote').value = '';
+            $('addModal').classList.add('show');
+        });
+        $('btnCloseAdd').addEventListener('click', () => $('addModal').classList.remove('show'));
+        $('addModal').addEventListener('click', e => { if (e.target === $('addModal')) $('addModal').classList.remove('show'); });
+
+        $('tExp').addEventListener('click', () => {
+            addType = 'expense';
+            $('tExp').classList.add('on'); $('tInc').classList.remove('on');
+            renderCategoryOptions();
+        });
+        $('tInc').addEventListener('click', () => {
+            addType = 'income';
+            $('tInc').classList.add('on'); $('tExp').classList.remove('on');
+            renderCategoryOptions();
+        });
+
+        $('addForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const amount = Number($('fAmount').value);
+            if (!amount || amount <= 0) { toast('Vui lòng nhập số tiền hợp lệ'); return; }
+            const btn = $('btnSaveTx');
+            btn.disabled = true; btn.textContent = 'Đang lưu...';
+            try {
+                const r = await fetch('../api/transaction/add.php', {
+                    method: 'POST', credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: addType,
+                        amount,
+                        category_id: Number($('fCategory').value) || 1,
+                        transaction_date: $('fDate').value,
+                        note: $('fNote').value.trim()
+                    })
+                });
+                const j = await r.json();
+                if (j.success) {
+                    $('addModal').classList.remove('show');
+                    toast('Đã lưu & đồng bộ với máy tính!');
+                    loadMonthData();
+                } else {
+                    toast(j.message || 'Lưu thất bại');
+                }
+            } catch (_) {
+                toast('Lỗi mạng khi lưu giao dịch');
+            } finally {
+                btn.disabled = false; btn.textContent = 'Lưu & Đồng bộ';
+            }
+        });
+
+        // Init
+        loadCategories();
+        loadMonthData();
+    })();
+    </script>
+</body>
+</html>

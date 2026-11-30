@@ -736,13 +736,47 @@ body {
         display: none !important;
     }
     .header, .topbar, .app-header {
-        padding: 1rem 1.25rem !important;
+        padding: 0.85rem 1rem !important;
+        min-height: auto !important;
+        height: auto !important;
+        row-gap: 0.55rem !important;
+        column-gap: 0.5rem !important;
+    }
+    .header h1, .topbar h1, .page-title {
+        font-size: 1.25rem !important;
+    }
+    .header-right {
+        gap: 0.45rem !important;
+    }
+    .header-right .date-pill {
+        padding: 0.4rem 0.7rem !important;
+        font-size: 0.76rem !important;
+    }
+    .header-right .btn-ai-header {
+        padding: 0.4rem 0.7rem !important;
+        font-size: 0.76rem !important;
     }
     .content-body, .content, .dashboard-body {
-        padding: 1rem 1.25rem 2rem 1.25rem !important;
+        padding: 1rem 1rem 5.5rem 1rem !important;
     }
     .grid-kpi, .kpi-row {
         grid-template-columns: 1fr !important;
+    }
+    .mobile-bottom-nav .mb-nav-item {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 6px 2px !important;
+        font-size: 10px !important;
+        gap: 3px !important;
+    }
+    .mobile-bottom-nav .mb-nav-item i {
+        font-size: 1.05rem !important;
+    }
+    .mobile-bottom-nav .mb-nav-item span {
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        max-width: 100% !important;
     }
 }
 

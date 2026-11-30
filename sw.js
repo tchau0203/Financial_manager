@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cashmanager-static-v20261129-txfix'; // Tăng phiên bản ép trình duyệt xóa sạch cache cũ và nhận giao diện mới 100%
+const CACHE_NAME = 'cashmanager-static-v20261130-retakefix'; // Tăng phiên bản ép trình duyệt xóa sạch cache cũ và nhận giao diện mới 100%
 const APP_BASE = new URL('./', self.location.href);
 
 const STATIC_FILES = [

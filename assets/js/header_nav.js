@@ -5,10 +5,10 @@
 (function () {
     'use strict';
 
-    // Áp dụng ngay lập tức cấu hình giao diện (Sáng/Tối) & mật độ danh sách toàn hệ thống
+    // Áp dụng ngay lập tức cấu hình giao diện (mặc định Sáng để đồng bộ máy tính & điện thoại) & mật độ danh sách
     try {
-        const savedTheme = localStorage.getItem('app_theme') || 'auto';
-        const isDark = savedTheme === 'dark' || (savedTheme === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const savedTheme = localStorage.getItem('app_theme') || 'light';
+        const isDark = savedTheme === 'dark';
         document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
         if (isDark) document.documentElement.classList.add('dark-theme');
         else document.documentElement.classList.remove('dark-theme');
@@ -833,34 +833,66 @@
             document.body.appendChild(backdrop);
         }
 
-        // 4. Thanh điều hướng dưới đáy (Chỉ xuất hiện trên màn hình di động <= 768px)
+        // 4. Thanh điều hướng dưới đáy (Chỉ xuất hiện trên màn hình di động <= 768px — đồng bộ 100% với Sidebar máy tính)
         if (window.innerWidth <= 768 && !document.getElementById('mobileBottomNav')) {
             const currentPath = window.location.pathname.toLowerCase();
+            const isShared = currentPath.includes('shared');
             const isDashboard = currentPath.includes('dashboard') || currentPath.endsWith('/') || currentPath.endsWith('index.html');
             const isTransactions = currentPath.includes('transactions') || currentPath.includes('expense') || currentPath.includes('income') || currentPath.includes('report');
-            const isFeed = currentPath.includes('feed');
+            const isBudget = currentPath.includes('budget');
+            const isMap = currentPath.includes('map');
+            const isNotifications = currentPath.includes('notifications');
+            const isAccount = currentPath.includes('account');
 
             const bottomNav = document.createElement('nav');
             bottomNav.id = 'mobileBottomNav';
             bottomNav.className = 'mobile-bottom-nav';
-            bottomNav.innerHTML = `
-                <a href="${basePath}dashboard.html" class="mb-nav-item ${isDashboard ? 'active' : ''}">
-                    <i class="fa-solid fa-house"></i>
-                    <span>Tổng quan</span>
-                </a>
-                <a href="${basePath}transactions.html" class="mb-nav-item ${isTransactions ? 'active' : ''}">
-                    <i class="fa-solid fa-book-bookmark"></i>
-                    <span>Giao dịch</span>
-                </a>
-                <a href="${basePath}feed-camera.html" class="mb-nav-item ${isFeed ? 'active' : ''}">
-                    <i class="fa-solid fa-camera-retro"></i>
-                    <span>Bảng tin</span>
-                </a>
-                <button type="button" class="mb-nav-item" id="btnBottomNavMenu">
-                    <i class="fa-solid fa-bars"></i>
-                    <span>Menu</span>
-                </button>
-            `;
+
+            if (isShared) {
+                // Không gian Quỹ chung: khớp đúng Sidebar máy tính (Quỹ chung, Đổi không gian, Cài đặt)
+                bottomNav.innerHTML = `
+                    <a href="${basePath}shared.html" class="mb-nav-item active">
+                        <i class="fa-solid fa-users"></i>
+                        <span>Quỹ chung</span>
+                    </a>
+                    <a href="${basePath}portal.html" class="mb-nav-item">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>Đổi không gian</span>
+                    </a>
+                    <a href="${basePath}account.html" class="mb-nav-item ${isAccount ? 'active' : ''}">
+                        <i class="fa-solid fa-gear"></i>
+                        <span>Cài đặt</span>
+                    </a>
+                `;
+            } else {
+                // Không gian Tài chính Cá nhân: khớp đúng 6 mục Sidebar máy tính
+                bottomNav.innerHTML = `
+                    <a href="${basePath}dashboard.html" class="mb-nav-item ${isDashboard ? 'active' : ''}">
+                        <i class="fa-solid fa-table-cells-large"></i>
+                        <span>Tổng quan</span>
+                    </a>
+                    <a href="${basePath}transactions.html" class="mb-nav-item ${isTransactions ? 'active' : ''}">
+                        <i class="fa-solid fa-book-bookmark"></i>
+                        <span>Sổ GD</span>
+                    </a>
+                    <a href="${basePath}budget.html" class="mb-nav-item ${isBudget ? 'active' : ''}">
+                        <i class="fa-solid fa-piggy-bank"></i>
+                        <span>Ngân sách</span>
+                    </a>
+                    <a href="${basePath}map.html" class="mb-nav-item ${isMap ? 'active' : ''}">
+                        <i class="fa-solid fa-map-location-dot"></i>
+                        <span>Bản đồ</span>
+                    </a>
+                    <a href="${basePath}notifications.html" class="mb-nav-item ${isNotifications ? 'active' : ''}">
+                        <i class="fa-regular fa-bell"></i>
+                        <span>Thông báo</span>
+                    </a>
+                    <a href="${basePath}portal.html" class="mb-nav-item">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>Không gian</span>
+                    </a>
+                `;
+            }
             document.body.appendChild(bottomNav);
         }
 

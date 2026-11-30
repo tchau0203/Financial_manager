@@ -5,10 +5,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quỹ chung - Quản Lý Chi Tiêu</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="../assets/css/style.css?v=20261128_v1">
+<link rel="stylesheet" href="../assets/css/style.css?v=20261129_v4">
 <link rel="stylesheet" href="../assets/css/components.css">
 <style>
-:root{--primary:#2563eb;--green:#10b981;--amber:#f59e0b;--red:#ef4444;--muted:#64748b;--line:#e2e8f0}
+:root{--primary:#2563eb;--green:#10b981;--amber:#f59e0b;--red:#ef4444;--muted:#64748b;--line:#e2e8f0;color-scheme:light}
+html,body,.main-content,.app-main{background:#f4f7fb !important;color:#0f172a !important}
+.app-header{background:rgba(244,247,251,0.96) !important;color:#0f172a !important}
+.app-header .page-title{color:#0f172a !important}
+.card,.box{background:#ffffff !important;color:#0f172a !important;border-color:rgba(226,232,240,0.9) !important}
+.card h3,.box h3,td,.who{color:#0f172a !important}
+input,select{background:#f8fafc !important;color:#0f172a !important;border-color:#cbd5e1 !important}
+th{background:#f1f5f9 !important;color:#475569 !important}
+@media (max-width: 768px) {
+  .g3{grid-template-columns:1fr !important;gap:12px !important}
+  .gcards{grid-template-columns:1fr !important}
+  .tools{flex-direction:column;align-items:stretch !important}
+  .tools .field{min-width:0 !important;width:100%}
+  .tools .btn{justify-content:center}
+  .content-body{padding:1rem 1rem 5.5rem 1rem !important}
+  .card{padding:16px !important;border-radius:16px !important}
+  table{display:block;overflow-x:auto;white-space:nowrap}
+}
 *{box-sizing:border-box;margin:0;padding:0}
 .content{display:grid;gap:22px;padding:28px;max-width:1400px}
 .card{background:#fff;border-radius:22px;padding:22px 24px;box-shadow:0 4px 20px -2px rgba(15,23,42,.04);border:1px solid rgba(226,232,240,0.7)}

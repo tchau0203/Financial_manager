@@ -1017,11 +1017,12 @@
     <a href="portal.html" class="pc-back-portal" title="Quay về Cổng Không Gian"><i class="fa-solid fa-arrow-left"></i> Về Cổng</a>
 
     <div class="locket-screen">
-        <!-- 1. TOP BAR (Chuẩn Ảnh 2) -->
+        <!-- 1. TOP BAR -->
         <header class="top-bar">
-            <!-- Nút vương miện gradient bên trái -->
-            <a href="feed.html" class="top-btn top-btn-crown" title="Xem Feed cộng đồng" aria-label="Xem Feed">
-                <i class="fa-solid fa-crown"></i>
+            <!-- Nút Quay lại giao diện chính của hệ thống (Cổng Không Gian) -->
+            <a href="portal.html" class="top-btn" title="Quay lại giao diện chính" aria-label="Quay lại giao diện chính" style="width:auto; padding:0 14px; border-radius:999px; gap:6px; font-size:13px; font-weight:700; color:#f4f4f5; text-decoration:none;">
+                <i class="fa-solid fa-arrow-left" style="font-size:13px;"></i>
+                <span>Trang chính</span>
             </a>
 
             <!-- Nút Cài đặt tròn tối bên phải -->
@@ -1101,7 +1102,7 @@
 
         <!-- 4. PILL BUTTON "THỐNG KÊ" & MŨI TÊN ⌄ (Chuẩn Ảnh 2) -->
         <div class="stat-pill-section">
-            <a href="report.html" class="btn-stat-pill" title="Xem báo cáo tài chính">
+            <a href="mobile_report.html" class="btn-stat-pill" title="Xem thống kê tài chính di động">
                 <i class="fa-solid fa-chart-simple"></i>
                 <span>Thống kê</span>
             </a>
@@ -1142,6 +1143,10 @@
                 <!-- Ảnh vừa chụp HOẶC Khung Ghi âm (Ảnh 2) + 2 nút Chi tiêu / Thu nhập nổi -->
                 <div class="shot-hero">
                     <img id="modalThumbImg" src="" alt="Ảnh vừa chụp">
+                    <button type="button" id="btnRetakePhoto" title="Chụp ảnh khác" style="position:absolute; top:12px; right:12px; z-index:4; display:inline-flex; align-items:center; gap:6px; padding:7px 13px; border-radius:999px; border:1px solid rgba(255,255,255,0.28); background:rgba(15,15,20,0.72); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.35);">
+                        <i class="fa-solid fa-camera-rotate"></i>
+                        <span>Chụp lại</span>
+                    </button>
                     <div class="voice-hero-box" id="voiceHeroBox">
                         <i class="fa-solid fa-microphone voice-hero-mic-ic"></i>
                         <button type="button" class="voice-hero-play-btn ready" id="btnPlayVoiceHero" title="Nghe lại ghi âm">
@@ -1172,7 +1177,7 @@
                     </label>
                 </div>
 
-                <!-- Hàng Pill 2: Địa chỉ GPS chính xác + Nút Quét tổng tiền Bill OCR -->
+                <!-- Hàng Pill 2: Địa chỉ GPS chính xác + Nút Quét tổng tiền Bill OCR + Nút Chụp lại -->
                 <div class="location-pill-wrap" style="gap:8px; flex-wrap:wrap;">
                     <button type="button" class="location-pill-btn" id="btnLocationPill" title="Bấm để định vị lại hoặc chỉnh sửa địa chỉ">
                         <i class="fa-solid fa-location-dot loc-pin"></i>
@@ -1181,6 +1186,10 @@
                     <button type="button" class="location-pill-btn" id="btnScanBillOcr" title="Quét tự động tổng tiền trên hóa đơn" style="border-color:rgba(191,90,242,0.5); color:#e879f9;">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                         <span class="loc-text" id="scanBillText">Quét tổng bill</span>
+                    </button>
+                    <button type="button" class="location-pill-btn" id="btnRetakePhotoPill" title="Hủy ảnh này và chụp lại" style="border-color:rgba(248,113,113,0.45); color:#fca5a5;">
+                        <i class="fa-solid fa-camera-rotate"></i>
+                        <span class="loc-text">Chụp lại</span>
                     </button>
                 </div>
                 <div class="location-edit-row" id="locationEditRow">
@@ -1688,6 +1697,8 @@
 
             // Hiển thị khung Voice (Ảnh 2) thay vì khung ảnh chụp
             modalThumb.style.display = 'none';
+            if (btnRetakePhoto) btnRetakePhoto.style.display = 'none';
+            if (btnRetakePhotoPill) btnRetakePhotoPill.style.display = 'none';
             voiceHeroBox.classList.add('show');
             if (btnScanBillOcr) btnScanBillOcr.style.display = 'none';
             if (btnSavePhotoLocal) {
@@ -1735,6 +1746,19 @@
         const btnDoneLocation = document.getElementById('btnDoneLocation');
         const btnClearAmount = document.getElementById('btnClearAmount');
         const btnSavePhotoLocal = document.getElementById('btnSavePhotoLocal');
+        const btnRetakePhoto = document.getElementById('btnRetakePhoto');
+        const btnRetakePhotoPill = document.getElementById('btnRetakePhotoPill');
+
+        // Khôi phục vị trí GPS gần nhất trong phiên (giúp hiển thị ngay khi chụp ảnh)
+        try {
+            const cachedGeo = JSON.parse(sessionStorage.getItem('cm_last_gps') || 'null');
+            if (cachedGeo && cachedGeo.name) {
+                currentLat = cachedGeo.lat ?? null;
+                currentLng = cachedGeo.lng ?? null;
+                currentLocationName = cachedGeo.name;
+                if (locationPillText) locationPillText.textContent = currentLocationName;
+            }
+        } catch (_) {}
 
         function todayIso() {
             const d = new Date();
@@ -1817,6 +1841,38 @@
             return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
         }
 
+        async function fallbackIpLocation() {
+            try {
+                const r = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=vi');
+                if (r.ok) {
+                    const j = await r.json();
+                    const parts = [j.locality, j.city || j.principalSubdivision].filter(Boolean);
+                    const name = parts.join(', ');
+                    if (name) {
+                        if (typeof j.latitude === 'number' && typeof j.longitude === 'number') {
+                            currentLat = j.latitude;
+                            currentLng = j.longitude;
+                        }
+                        currentLocationName = name;
+                        if (locationPillText) locationPillText.textContent = currentLocationName;
+                        if (inputLocationManual) inputLocationManual.value = currentLocationName;
+                        try { sessionStorage.setItem('cm_last_gps', JSON.stringify({ lat: currentLat, lng: currentLng, name: currentLocationName })); } catch (_) {}
+                        return true;
+                    }
+                }
+            } catch (_) {}
+            return false;
+        }
+
+        function saveDetectedGeo(lat, lng, addr) {
+            currentLat = lat;
+            currentLng = lng;
+            currentLocationName = addr || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            if (locationPillText) locationPillText.textContent = currentLocationName;
+            if (inputLocationManual) inputLocationManual.value = currentLocationName;
+            try { sessionStorage.setItem('cm_last_gps', JSON.stringify({ lat: currentLat, lng: currentLng, name: currentLocationName })); } catch (_) {}
+        }
+
         function detectExactAddress(force = false) {
             if (gpsLoading && !force) return;
             if (!force && currentLocationName) {
@@ -1824,28 +1880,41 @@
                 return;
             }
             if (!navigator.geolocation) {
-                locationPillText.textContent = 'Thêm địa chỉ (bấm để nhập)';
+                fallbackIpLocation().then(ok => {
+                    if (!ok && !currentLocationName) locationPillText.textContent = 'Bấm để thêm địa chỉ';
+                });
                 return;
             }
             gpsLoading = true;
-            locationPillText.textContent = 'Đang định vị chính xác...';
+            if (!currentLocationName) locationPillText.textContent = 'Đang xác định vị trí...';
+
+            const onPosSuccess = async (pos) => {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                const addr = await reverseGeocodeExact(lat, lng);
+                saveDetectedGeo(lat, lng, addr);
+                gpsLoading = false;
+            };
+
+            // Bước 1: Định vị chính xác cao (GPS vệ tinh)
             navigator.geolocation.getCurrentPosition(
-                async (pos) => {
-                    currentLat = pos.coords.latitude;
-                    currentLng = pos.coords.longitude;
-                    const addr = await reverseGeocodeExact(currentLat, currentLng);
-                    currentLocationName = addr || `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
-                    locationPillText.textContent = currentLocationName;
-                    if (inputLocationManual) inputLocationManual.value = currentLocationName;
-                    gpsLoading = false;
-                },
+                onPosSuccess,
                 () => {
-                    gpsLoading = false;
-                    if (!currentLocationName) {
-                        locationPillText.textContent = 'Bấm để thêm địa chỉ';
-                    }
+                    // Bước 2: Thử lại định vị nhanh qua Wi-Fi / trạm phát sóng (rất hiệu quả khi ở trong nhà)
+                    navigator.geolocation.getCurrentPosition(
+                        onPosSuccess,
+                        async () => {
+                            // Bước 3: Dự phòng định vị theo mạng IP (vẫn cho phép người dùng bấm để sửa địa chỉ cụ thể)
+                            const ok = await fallbackIpLocation();
+                            gpsLoading = false;
+                            if (!ok && !currentLocationName) {
+                                locationPillText.textContent = 'Bấm để thêm địa chỉ';
+                            }
+                        },
+                        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+                    );
                 },
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+                { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 }
             );
         }
 
@@ -2013,6 +2082,8 @@
             isVoiceMode = false;
             modalThumb.style.display = 'block';
             modalThumb.src = imgSrc;
+            if (btnRetakePhoto) btnRetakePhoto.style.display = 'inline-flex';
+            if (btnRetakePhotoPill) btnRetakePhotoPill.style.display = 'inline-flex';
             if (voiceHeroBox) voiceHeroBox.classList.remove('show');
             if (btnScanBillOcr) btnScanBillOcr.style.display = 'inline-flex';
             if (scanBillText) scanBillText.textContent = 'Quét tổng bill';
@@ -2021,7 +2092,8 @@
                 btnSavePhotoLocal.title = 'Tải ảnh về máy';
             }
             modalBackdrop.classList.add('show');
-            detectExactAddress(false);
+            // Luôn đảm bảo đã có vị trí tại điểm chụp (nếu chưa có thì định vị ngay)
+            detectExactAddress(!currentLocationName);
             // Tự động quét tổng tiền hóa đơn ngầm ngay khi mở ảnh
             setTimeout(() => scanBillAmountFromImage(imgSrc, true), 350);
             setTimeout(() => inputAmount.focus(), 250);
@@ -2032,6 +2104,31 @@
             if (locationEditRow) locationEditRow.classList.remove('show');
         }
 
+        function retakePhoto() {
+            closeSlideModal();
+            capturedDataUrl = null;
+            capturedBlob = null;
+            if (modalThumb) modalThumb.removeAttribute('src');
+            if (previewImg) {
+                previewImg.style.display = 'none';
+                previewImg.removeAttribute('src');
+                previewImg.classList.remove('show');
+            }
+            if (btnShutter) btnShutter.classList.remove('has-photo');
+            if (shutterCore) shutterCore.innerHTML = '';
+            if (cameraInput) cameraInput.value = '';
+            if (galleryInput) galleryInput.value = '';
+            if (isCameraStreamActive && stream) {
+                if (video) video.style.display = 'block';
+                if (emptyPlaceholder) emptyPlaceholder.style.display = 'none';
+            } else {
+                startCamera();
+            }
+            showToast('Đã hủy ảnh cũ — hãy chụp ảnh mới!');
+        }
+
+        if (btnRetakePhoto) btnRetakePhoto.addEventListener('click', retakePhoto);
+        if (btnRetakePhotoPill) btnRetakePhotoPill.addEventListener('click', retakePhoto);
         btnCloseModal.addEventListener('click', closeSlideModal);
         modalBackdrop.addEventListener('click', (e) => {
             if (e.target === modalBackdrop) closeSlideModal();
